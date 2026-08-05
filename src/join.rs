@@ -74,7 +74,10 @@ impl Synthetic {
         let uri =
             Url::from_file_path(&path).map_err(|_| anyhow::anyhow!("root is not absolute"))?;
         client.open_document(&uri, "html", "")?;
-        Ok(Self { uri, version: 1 })
+        Ok(Self {
+            uri,
+            version: 1,
+        })
     }
 
     /// Push one chunk into the document and return its diagnostics. The server
@@ -214,12 +217,8 @@ fn report_check_chunk(
     conflicts: &mut usize,
 ) -> Result<()> {
     let mut diagnostics = document.diagnose(client, chunk)?;
-    diagnostics.sort_by_key(|diagnostic| {
-        (
-            diagnostic.range.start.line,
-            diagnostic.range.start.character,
-        )
-    });
+    diagnostics
+        .sort_by_key(|diagnostic| (diagnostic.range.start.line, diagnostic.range.start.character));
     // The LSP reports each conflict twice (A vs B and B vs A); collapse them
     // within this chunk (bounded — never grows with the corpus).
     let mut seen_conflicts: std::collections::HashSet<(PathBuf, u32, String)> =
@@ -371,12 +370,8 @@ fn diagnose_fix_chunk(
     conflicts: &mut usize,
 ) -> Result<()> {
     let mut diagnostics = document.diagnose(client, chunk)?;
-    diagnostics.sort_by_key(|diagnostic| {
-        (
-            diagnostic.range.start.line,
-            diagnostic.range.start.character,
-        )
-    });
+    diagnostics
+        .sort_by_key(|diagnostic| (diagnostic.range.start.line, diagnostic.range.start.character));
     for diagnostic in &diagnostics {
         let local = diagnostic.range.start.line as usize;
         let group = match chunk.get(local) {
@@ -384,16 +379,9 @@ fn diagnose_fix_chunk(
             None => continue,
         };
         if is_canonical(diagnostic) {
-            let start = diagnostic
-                .range
-                .start
-                .character
-                .saturating_sub(CLASS_VALUE_COLUMN) as usize;
-            let end = diagnostic
-                .range
-                .end
-                .character
-                .saturating_sub(CLASS_VALUE_COLUMN) as usize;
+            let start =
+                diagnostic.range.start.character.saturating_sub(CLASS_VALUE_COLUMN) as usize;
+            let end = diagnostic.range.end.character.saturating_sub(CLASS_VALUE_COLUMN) as usize;
             if let Some(replacement) = canonical_replacement(&diagnostic.message) {
                 edits_by_block
                     .entry((group.file.clone(), group.list_span.start))
@@ -495,9 +483,8 @@ pub fn run_join_fix(config: &LintConfig) -> Result<()> {
     each_source_file(config, &matcher, &root, |path, text, blocks| {
         let mut rewrites: Vec<(std::ops::Range<usize>, String)> = Vec::new();
         for group in &blocks {
-            let edits = edits_by_block
-                .remove(&(path.clone(), group.list_span.start))
-                .unwrap_or_default();
+            let edits =
+                edits_by_block.remove(&(path.clone(), group.list_span.start)).unwrap_or_default();
             let had_class_fix = !edits.is_empty();
             let resolved = resolve_classes(group, &edits);
             let layout = BlockLayout::at(&text, group.list_span.start);
@@ -560,10 +547,7 @@ fn diagnose_resolve_chunk(
         let key = (group.file.clone(), group.list_span.start);
         if seen.insert((key.0.clone(), key.1, ordered.join("\u{0}"))) {
             let [first, second] = ordered;
-            conflicts_by_block
-                .entry(key)
-                .or_default()
-                .push((first, second));
+            conflicts_by_block.entry(key).or_default().push((first, second));
         }
     }
     Ok(())
@@ -653,16 +637,8 @@ pub fn run_join_resolve(config: &LintConfig) -> Result<()> {
                     reset = palette.reset,
                     bold = palette.bold,
                 );
-                println!(
-                    "    {warn}1{reset}  {a}",
-                    warn = palette.warn,
-                    reset = palette.reset
-                );
-                println!(
-                    "    {warn}2{reset}  {b}",
-                    warn = palette.warn,
-                    reset = palette.reset
-                );
+                println!("    {warn}1{reset}  {a}", warn = palette.warn, reset = palette.reset);
+                println!("    {warn}2{reset}  {b}", warn = palette.warn, reset = palette.reset);
                 loop {
                     print!("  keep [1/2/s/q]: ");
                     let _ = std::io::stdout().flush();
@@ -731,9 +707,7 @@ pub fn run_join_resolve(config: &LintConfig) -> Result<()> {
 }
 
 fn leading_whitespace(line: &str) -> String {
-    line.chars()
-        .take_while(|character| *character == ' ' || *character == '\t')
-        .collect()
+    line.chars().take_while(|character| *character == ' ' || *character == '\t').collect()
 }
 
 /// The indentation of the block's line and how many columns precede its class
@@ -745,10 +719,7 @@ struct BlockLayout {
 
 impl BlockLayout {
     fn at(text: &str, list_start: usize) -> Self {
-        let line_start = text[..list_start]
-            .rfind('\n')
-            .map(|index| index + 1)
-            .unwrap_or(0);
+        let line_start = text[..list_start].rfind('\n').map(|index| index + 1).unwrap_or(0);
         Self {
             indent: leading_whitespace(&text[line_start..list_start]),
         }

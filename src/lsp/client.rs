@@ -35,14 +35,8 @@ impl Client {
             .spawn()
             .with_context(|| format!("spawning language server `{}`", config.server_command))?;
 
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| anyhow!("no server stdout"))?;
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| anyhow!("no server stdin"))?;
+        let stdout = child.stdout.take().ok_or_else(|| anyhow!("no server stdout"))?;
+        let stdin = child.stdin.take().ok_or_else(|| anyhow!("no server stdin"))?;
         let transport = Transport::new(BufReader::new(stdout), BufWriter::new(stdin));
 
         let root = std::fs::canonicalize(&config.root)
@@ -104,9 +98,7 @@ impl Client {
     }
 
     pub fn notify(&mut self, method: &str, params: Value) -> Result<()> {
-        self.transport
-            .send_notification(method, params)
-            .context("sending notification")
+        self.transport.send_notification(method, params).context("sending notification")
     }
 
     /// Open a document once. In join mode a single synthetic document is opened
@@ -180,8 +172,7 @@ impl Client {
                         _ => Value::Null,
                     })
                     .collect();
-                self.transport
-                    .send_response(request.id, Value::Array(reply))?;
+                self.transport.send_response(request.id, Value::Array(reply))?;
             }
             // Acknowledge dynamic registration / progress creation with null.
             "client/registerCapability"
@@ -213,11 +204,7 @@ impl Client {
     /// debounced analysis and returns empty). Server-side requests that arrive
     /// meanwhile (config pulls, etc.) are answered.
     pub fn collect_diagnostics_for(&mut self, uri: &Url) -> Result<Vec<lsp_types::Diagnostic>> {
-        if let Some(index) = self
-            .diagnostics
-            .iter()
-            .position(|params| &params.uri == uri)
-        {
+        if let Some(index) = self.diagnostics.iter().position(|params| &params.uri == uri) {
             return Ok(self.diagnostics.remove(index).diagnostics);
         }
         loop {

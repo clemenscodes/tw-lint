@@ -14,11 +14,7 @@ pub fn apply_text_edits(source: &str, edits: &[TextEdit]) -> String {
 
     let mut buffer = source.to_string();
     for edit in ordered {
-        let start = offset_of(
-            &line_starts,
-            edit.range.start.line,
-            edit.range.start.character,
-        );
+        let start = offset_of(&line_starts, edit.range.start.line, edit.range.start.character);
         let end = offset_of(&line_starts, edit.range.end.line, edit.range.end.character);
         buffer.replace_range(start..end, &edit.new_text);
     }

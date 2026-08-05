@@ -33,10 +33,7 @@ fn fix_rewrites_noncanonical_then_check_passes_for_that_class() {
         .unwrap();
 
     let fixed = fs::read_to_string(tmp.path().join("src/sample.rs")).unwrap();
-    assert!(
-        fixed.contains("w-full"),
-        "w-[100%] should be rewritten to w-full, got:\n{fixed}"
-    );
+    assert!(fixed.contains("w-full"), "w-[100%] should be rewritten to w-full, got:\n{fixed}");
     assert!(!fixed.contains("w-[100%]"));
 }
 

@@ -17,7 +17,10 @@ pub fn tailwind_settings(config: &LintConfig) -> Value {
             .iter()
             .map(|regex| match regex {
                 ClassRegex::Simple(pattern) => Value::String(pattern.clone()),
-                ClassRegex::Container { container, class } => json!([container, class]),
+                ClassRegex::Container {
+                    container,
+                    class,
+                } => json!([container, class]),
             })
             .collect();
         json!({

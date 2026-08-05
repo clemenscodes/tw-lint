@@ -51,10 +51,8 @@ fn noncanonical_class_produces_a_canonical_suggestion_diagnostic() {
     );
 
     let diagnostics = client.take_diagnostics();
-    let messages: Vec<String> = diagnostics
-        .iter()
-        .flat_map(|d| d.diagnostics.iter().map(|x| x.message.clone()))
-        .collect();
+    let messages: Vec<String> =
+        diagnostics.iter().flat_map(|d| d.diagnostics.iter().map(|x| x.message.clone())).collect();
     // Canonical suggestion is delivered as a diagnostic (see docs/lsp-findings.md):
     // `w-[100%]` -> `w-full`.
     assert!(

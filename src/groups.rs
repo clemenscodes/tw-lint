@@ -28,7 +28,10 @@ impl GroupMatcher {
             .class_regexes
             .iter()
             .find_map(|regex| match regex {
-                ClassRegex::Container { container, class } => Some((container, class)),
+                ClassRegex::Container {
+                    container,
+                    class,
+                } => Some((container, class)),
                 ClassRegex::Simple(_) => None,
             })
             .ok_or_else(|| anyhow!("--class-container is required (with a --class-regex)"))?;
@@ -36,7 +39,10 @@ impl GroupMatcher {
             .map_err(|error| anyhow!("invalid --class-container regex: {error}"))?;
         let item =
             Regex::new(source.1).map_err(|error| anyhow!("invalid --class-regex: {error}"))?;
-        Ok(Self { opener, item })
+        Ok(Self {
+            opener,
+            item,
+        })
     }
 
     pub fn extract(&self, file: &Path, text: &str) -> Vec<ClassGroup> {
@@ -62,11 +68,7 @@ impl GroupMatcher {
             if classes.is_empty() {
                 continue;
             }
-            let line = masked[..opener.start()]
-                .bytes()
-                .filter(|&byte| byte == b'\n')
-                .count()
-                + 1;
+            let line = masked[..opener.start()].bytes().filter(|&byte| byte == b'\n').count() + 1;
             let group = ClassGroup {
                 file: file.to_path_buf(),
                 line: u32::try_from(line).unwrap_or(u32::MAX),
@@ -253,10 +255,7 @@ mod tests {
         );
         let groups = matcher().extract(Path::new("a.rs"), text);
         assert_eq!(groups.len(), 1);
-        assert_eq!(
-            groups[0].classes,
-            vec!["mobile:pb-6", "mobile:[--key-slot:13.7cqi]"]
-        );
+        assert_eq!(groups[0].classes, vec!["mobile:pb-6", "mobile:[--key-slot:13.7cqi]"]);
     }
 
     #[test]

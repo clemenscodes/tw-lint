@@ -47,7 +47,10 @@ pub struct CliArgs {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ClassRegex {
     Simple(String),
-    Container { container: String, class: String },
+    Container {
+        container: String,
+        class: String,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -89,14 +92,8 @@ impl LintConfig {
             None => FileConfig::default(),
         };
 
-        let root = args
-            .root
-            .or(file.root)
-            .unwrap_or_else(|| PathBuf::from("."));
-        let css = args
-            .css
-            .or(file.css)
-            .context("--css (or css in config) is required")?;
+        let root = args.root.or(file.root).unwrap_or_else(|| PathBuf::from("."));
+        let css = args.css.or(file.css).context("--css (or css in config) is required")?;
 
         let sources = if args.source.is_empty() {
             file.source
@@ -134,7 +131,10 @@ impl LintConfig {
                     .into_iter()
                     .next()
                     .context("--class-container requires a --class-regex to scan within it")?;
-                let container_regex = ClassRegex::Container { container, class };
+                let container_regex = ClassRegex::Container {
+                    container,
+                    class,
+                };
                 vec![container_regex]
             }
             None => regex_raw.into_iter().map(ClassRegex::Simple).collect(),
@@ -163,9 +163,7 @@ impl LintConfig {
     /// A container regex was configured, so classes must be joined per block and
     /// linted as one class list (the only correct reading of a container).
     pub fn uses_container(&self) -> bool {
-        self.class_regexes
-            .iter()
-            .any(|regex| matches!(regex, ClassRegex::Container { .. }))
+        self.class_regexes.iter().any(|regex| matches!(regex, ClassRegex::Container { .. }))
     }
 }
 
@@ -212,10 +210,7 @@ mod tests {
         a.node = Some(PathBuf::from("/opt/node20/bin/node"));
         let overridden = LintConfig::resolve(a).unwrap();
         assert_eq!(overridden.server_command, "/opt/my-tw-ls/server.js");
-        assert_eq!(
-            overridden.node.unwrap(),
-            PathBuf::from("/opt/node20/bin/node")
-        );
+        assert_eq!(overridden.node.unwrap(), PathBuf::from("/opt/node20/bin/node"));
     }
 
     #[test]

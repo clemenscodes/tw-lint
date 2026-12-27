@@ -10,6 +10,7 @@ use domain_driven_design_core::adapter::Adapter;
 use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
 use domain_driven_design_core::port::{DrivenPort, Port};
 use std::cell::RefCell;
+use std::error::Error;
 use std::io::{BufRead, Write};
 use tailwind_linter_application::dialogue::Dialogue as DialoguePort;
 use tailwind_linter_application::dialogue::choice::Choice;
@@ -171,6 +172,11 @@ impl<InputType: BufRead, OutputType: Write> DialoguePort for Dialogue<InputType,
         self.try_write_text(&self.compose_entry_text(entry))
     }
 
+    fn try_record_error(&self, error: &dyn Error) -> Result<(), Self::DialogueError> {
+        let label = self.palette.paint_text(Style::Caution, "warning");
+        self.try_write_text(&format!("  {label}  {error}\n"))
+    }
+
     fn try_choose_class(&self, question: &Question) -> Result<Choice, Self::DialogueError> {
         self.try_write_text(&self.compose_question_text(question))
             .and_then(|()| self.try_read_choice())
@@ -181,6 +187,7 @@ impl<InputType: BufRead, OutputType: Write> DialoguePort for Dialogue<InputType,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt;
     use std::io::Cursor;
     use tailwind_linter_application::language_server::document_finding::DocumentFinding;
     use tailwind_linter_application::language_server::document_finding::position::Position;
@@ -242,6 +249,16 @@ mod tests {
         assert_eq!(texts[2], "  conflict  6  block  ⟷  flex\n");
         assert_eq!(texts[3], "\n2 issues  1 fixable  1 conflicts\n");
         assert_eq!(texts[4], "\n✓ clean\n");
+    }
+
+    #[test]
+    fn an_error_without_an_end_reads_as_a_warning() {
+        let dialogue = Dialogue::from((Cursor::new(""), Vec::new(), Palette::Monochrome));
+
+        dialogue.try_record_error(&fmt::Error).unwrap();
+
+        let text = String::from_utf8(dialogue.output.into_inner()).unwrap();
+        assert_eq!(text, format!("  warning  {}\n", fmt::Error));
     }
 
     #[test]

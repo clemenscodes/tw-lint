@@ -1,4 +1,5 @@
 mod batch_block;
+mod inspection;
 mod location;
 mod resolution;
 
@@ -6,10 +7,9 @@ use crate::dialogue::Dialogue;
 use crate::dialogue::choice::Choice;
 use crate::dialogue::entry::Entry;
 use crate::dialogue::question::Question;
-use crate::language_server::LanguageServer;
-use crate::language_server::session::Session;
 use crate::lint::mode::LintMode;
 use crate::linter::block_linter::batch_block::BatchBlock;
+use crate::linter::block_linter::inspection::Inspection;
 use crate::linter::block_linter::location::BlockLocation;
 use crate::linter::block_linter::resolution::Resolution;
 use crate::linter::error::{LinterError, LinterPortsError};
@@ -242,11 +242,7 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
             &Finding,
         ) -> Result<(), LinterPortsError<LinterPortsType>>,
     ) -> Result<(), LinterPortsError<LinterPortsType>> {
-        let mut session = self
-            .linter_ports
-            .language_server()
-            .try_open_session()
-            .map_err(LinterError::wrap_language_server_error)?;
+        let mut inspection = Inspection::from(self.linter_ports).try_read_cache()?;
         let mut batch = Vec::new();
         let mut block_count = 0;
         let mut source_paths = self.try_list_paths()?.into_iter().peekable();
@@ -269,19 +265,14 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
                     .iter()
                     .map(|batch_block| batch_block.block().class_list().clone())
                     .collect();
-                let class_findings = session
-                    .try_inspect_class_lists(&class_lists)
-                    .map_err(LinterError::wrap_language_server_error)?;
+                let class_findings = inspection.try_inspect_class_lists(&class_lists)?;
                 for class_finding in class_findings {
-                    if let Some(batch_block) = batch_blocks.get(class_finding.list_index()) {
-                        try_record_finding(batch_block, class_finding.finding())?;
-                    }
+                    let batch_block = &batch_blocks[class_finding.list_index()];
+                    try_record_finding(batch_block, class_finding.finding())?;
                 }
             }
         }
-        session
-            .try_close_session()
-            .map_err(LinterError::wrap_language_server_error)?;
+        inspection.try_write_cache()?;
         match block_count {
             0 => Err(LinterError::BlockAbsence),
             _ => Ok(()),

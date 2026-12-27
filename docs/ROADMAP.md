@@ -18,7 +18,10 @@ in CI, in a hook and on the command line as in an editor.
 - A fix writes every suggestion and formats every block, and a second fix changes nothing.
 - No program decides a conflict. A person chooses, and every choice before the end of the dialogue is written.
 - A check that inspects no block is an error, so a wrong expression never passes.
-- The memory is bounded for a tree of any size, in the program and in the server.
+- The memory for sources is bounded for a tree of any size, in the program and in the server. Beside them only
+  the distinct class lists and their findings remain.
+- A class list the server has inspected is not inspected again until something its findings depend on changes.
+  Where that is uncertain, the server inspects it again.
 - The program never waits without a limit for an answer of the server. A silent server is an error.
 - The options, the fields of the TOML file, the exit codes and the packages `default` and `tw-lint` are stable.
 
@@ -30,5 +33,5 @@ The family `crates/tailwind_linter` is the product.
 |---|---|
 | `core` | the class, the finding and the block |
 | `application` | the linter, the setting and the ports |
-| `infrastructure` | the adapters for the terminal, the language server, the TOML file and the file system |
+| `infrastructure` | the adapters for the terminal, the finding cache, the language server, the TOML file and the file system |
 | `presentation` | the program `tw-lint` |

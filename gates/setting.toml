@@ -2,6 +2,6 @@
 "glob" = ["GlobError", "PatternError", "glob"]
 "lsp-types" = ["CodeAction", "CodeActionOrCommand", "HINT", "NumberOrString", "WARNING", "changes", "code", "response_result"]
 "regex" = ["Regex", "captures_iter", "find_iter", "regex"]
-"std" = ["IsTerminal", "PipeReader", "PipeWriter", "Timeout", "extract_if", "is_terminal", "resize_with", "splice"]
-"tempfile" = ["TempDir", "tempfile"]
+"std" = ["IsTerminal", "match_indices", "PipeReader", "PipeWriter", "Timeout", "extract_if", "is_terminal", "resize_with", "splice"]
+"tempfile" = ["NamedTempFile", "new_in", "persist", "TempDir", "tempfile"]
 "url" = ["from_directory_path", "from_file_path", "set_path"]

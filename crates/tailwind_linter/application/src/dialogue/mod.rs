@@ -13,5 +13,7 @@ pub trait Dialogue: DrivenPort {
 
     fn try_record_entry(&self, entry: &Entry) -> Result<(), Self::DialogueError>;
 
+    fn try_record_error(&self, error: &dyn Error) -> Result<(), Self::DialogueError>;
+
     fn try_choose_class(&self, question: &Question) -> Result<Choice, Self::DialogueError>;
 }

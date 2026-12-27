@@ -9,6 +9,7 @@ tags: ['crate', 'tailwind_linter', 'presentation']
 dependsOn:
   - 'tailwind_linter_application'
   - 'tailwind_linter_infrastructure_dialogue_terminal'
+  - 'tailwind_linter_infrastructure_finding_cache_file_system'
   - 'tailwind_linter_infrastructure_language_server_tailwind'
   - 'tailwind_linter_infrastructure_setting_source_toml'
   - 'tailwind_linter_infrastructure_source_tree_file_system'

@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 tailwind_linter_application.workspace = true
 tailwind_linter_infrastructure_dialogue_terminal.workspace = true
+tailwind_linter_infrastructure_finding_cache_file_system.workspace = true
 tailwind_linter_infrastructure_language_server_tailwind.workspace = true
 tailwind_linter_infrastructure_setting_source_toml.workspace = true
 tailwind_linter_infrastructure_source_tree_file_system.workspace = true

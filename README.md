@@ -42,6 +42,13 @@ person.
 Without `--class-container` the server extracts the classes from every file itself, with `--include-lang` and
 `--class-regex` as `tailwindCSS.includeLanguages` and `tailwindCSS.experimental.classRegex`.
 
+## The cache
+
+`tw-lint` stores the findings of every class list below `$XDG_CACHE_HOME/tw-lint` or `~/.cache/tw-lint`. The next
+run asks the server only about new lists and starts none where nothing is new. Another style sheet, server or
+`tw-lint` makes the stored findings void. A project with `@plugin` or `@config` has no cache, and the report says so.
+A run without `--class-container` uses no cache.
+
 ## Another server or another Node.js
 
 ```bash

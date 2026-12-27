@@ -57,6 +57,8 @@ mod tests {
     use crate::dialogue::choice::Choice;
     use crate::dialogue::entry::Entry;
     use crate::dialogue::question::Question;
+    use crate::finding_cache::FindingCache;
+    use crate::finding_cache::index::FindingIndex;
     use crate::language_server::LanguageServer;
     use crate::language_server::document_finding::DocumentFinding;
     use crate::language_server::document_finding::position::Position;
@@ -73,6 +75,7 @@ mod tests {
     use domain_driven_design_core::port::{DrivenPort, Port};
     use std::cell::RefCell;
     use std::collections::BTreeMap;
+    use std::error::Error;
     use std::fmt;
     use std::path::PathBuf;
     use std::rc::Rc;
@@ -105,6 +108,10 @@ mod tests {
         questions: Rc<RefCell<Vec<Question>>>,
         choices: Rc<RefCell<Vec<Choice>>>,
         list_counts: Rc<RefCell<Vec<usize>>>,
+        errors: Rc<RefCell<Vec<String>>>,
+        finding_size: usize,
+        finding_index: Rc<RefCell<usize>>,
+        findings: Rc<RefCell<FindingIndex>>,
     }
 
     impl Layer for FixtureAdapter {
@@ -119,10 +126,15 @@ mod tests {
 
     impl LinterPorts for FixtureAdapter {
         type Dialogue = Self;
+        type FindingCache = Self;
         type LanguageServer = Self;
         type SourceTree = Self;
 
         fn dialogue(&self) -> &Self::Dialogue {
+            self
+        }
+
+        fn finding_cache(&self) -> &Self::FindingCache {
             self
         }
 
@@ -132,6 +144,33 @@ mod tests {
 
         fn source_tree(&self) -> &Self::SourceTree {
             self
+        }
+    }
+
+    impl FindingCache for FixtureAdapter {
+        type FindingCacheError = PortError;
+        type Revision = ();
+
+        fn try_compute_revision(&self) -> Result<Self::Revision, Self::FindingCacheError> {
+            self.try_count_finding()
+        }
+
+        fn try_read_findings(
+            &self,
+            _revision: &Self::Revision,
+        ) -> Result<FindingIndex, Self::FindingCacheError> {
+            self.try_count_finding()?;
+            Ok(self.findings.borrow().clone())
+        }
+
+        fn try_write_findings(
+            &self,
+            _revision: &Self::Revision,
+            findings: &FindingIndex,
+        ) -> Result<(), Self::FindingCacheError> {
+            self.try_count_finding()?;
+            *self.findings.borrow_mut() = findings.clone();
+            Ok(())
         }
     }
 
@@ -175,6 +214,12 @@ mod tests {
         fn try_record_entry(&self, entry: &Entry) -> Result<(), Self::DialogueError> {
             self.try_count_port()?;
             self.entries.borrow_mut().push(entry.clone());
+            Ok(())
+        }
+
+        fn try_record_error(&self, error: &dyn Error) -> Result<(), Self::DialogueError> {
+            self.try_count_port()?;
+            self.errors.borrow_mut().push(error.to_string());
             Ok(())
         }
 
@@ -268,6 +313,15 @@ mod tests {
     }
 
     impl FixtureAdapter {
+        fn try_count_finding(&self) -> Result<(), PortError> {
+            let mut finding_index = self.finding_index.borrow_mut();
+            *finding_index += 1;
+            match *finding_index > self.finding_size {
+                true => Err(PortError),
+                false => Ok(()),
+            }
+        }
+
         fn try_count_port(&self) -> Result<(), PortError> {
             let mut port_index = self.port_index.borrow_mut();
             *port_index += 1;
@@ -299,6 +353,10 @@ mod tests {
                 questions: Rc::default(),
                 choices: Rc::new(RefCell::new(choices)),
                 list_counts: Rc::default(),
+                errors: Rc::default(),
+                finding_size: usize::MAX,
+                finding_index: Rc::default(),
+                findings: Rc::default(),
             }
         }
 
@@ -391,8 +449,12 @@ mod tests {
     #[test]
     fn a_batch_joins_the_blocks_of_files_up_to_its_size() {
         let batch_size = BlockLinter::<FixtureAdapter>::BATCH_SIZE;
-        let text = r#"tw!["flex"];"#.repeat(batch_size - 1);
-        let fixture_adapter = helper::adapter_factory(&[&text, &text], &[]);
+        let texts = ["gap", "p"].map(|class_text| {
+            (1..batch_size)
+                .map(|index| format!(r#"tw!["{class_text}-{index}"];"#))
+                .collect::<String>()
+        });
+        let fixture_adapter = helper::adapter_factory(&[&texts[0], &texts[1]], &[]);
         let linter = Linter::from(fixture_adapter.clone());
 
         let verdict = linter
@@ -402,6 +464,67 @@ mod tests {
         let expectation = [batch_size, batch_size - 2];
         assert_eq!(verdict, Verdict::Acceptance);
         assert_eq!(*fixture_adapter.list_counts.borrow(), expectation);
+    }
+
+    #[test]
+    fn a_second_check_inspects_new_lists_alone() {
+        let texts = [
+            r#"tw!["block", "flex"]; tw!["block", "flex"]"#,
+            r#"tw!["gap-2"]"#,
+        ];
+        let fixture_adapter = helper::adapter_factory(&texts, &[]);
+        let linter = Linter::from(fixture_adapter.clone());
+        let lint = helper::block_lint_factory(LintMode::Check);
+        let first_verdict = linter.dispatch_command(lint.clone()).unwrap();
+        let entries = fixture_adapter.entries.take();
+
+        let next_verdict = linter.dispatch_command(lint.clone()).unwrap();
+
+        assert_eq!(next_verdict, first_verdict);
+        assert_eq!(*fixture_adapter.entries.borrow(), entries);
+        assert_eq!(*fixture_adapter.list_counts.borrow(), [2]);
+        let next_adapter = FixtureAdapter {
+            findings: fixture_adapter.findings.clone(),
+            ..helper::adapter_factory(&[r#"tw!["gap-2"]; tw!["p-2"]"#], &[])
+        };
+        let next_linter = Linter::from(next_adapter.clone());
+        assert_eq!(next_linter.dispatch_command(lint), Ok(Verdict::Acceptance));
+        assert_eq!(*next_adapter.list_counts.borrow(), [1]);
+        assert_eq!(next_adapter.findings.borrow().list_findings().len(), 2);
+    }
+
+    #[test]
+    fn an_error_of_the_cache_reaches_the_report_and_changes_no_verdict() {
+        let adapters = [0, 1, 2].map(|finding_size| FixtureAdapter {
+            finding_size,
+            ..helper::adapter_factory(&[r#"tw!["block", "flex"]"#], &[])
+        });
+
+        let verdicts = adapters.clone().map(|fixture_adapter| {
+            let lint = helper::block_lint_factory(LintMode::Check);
+            Linter::from(fixture_adapter).dispatch_command(lint)
+        });
+
+        let error_counts = adapters.map(|fixture_adapter| fixture_adapter.errors.take().len());
+        assert_eq!(verdicts, [const { Ok(Verdict::Violation) }; 3]);
+        assert_eq!(error_counts, [1, 2, 1]);
+    }
+
+    #[test]
+    fn a_warning_nobody_receives_ends_the_lint() {
+        let adapters = [0, 1].map(|finding_size| FixtureAdapter {
+            finding_size,
+            port_size: 0,
+            ..helper::adapter_factory(&[r#"tw!["flex"]"#], &[])
+        });
+
+        let outcomes = adapters.map(|fixture_adapter| {
+            let lint = helper::block_lint_factory(LintMode::Check);
+            Linter::from(fixture_adapter).dispatch_command(lint)
+        });
+
+        let error = LinterError::Dialogue { error: PortError };
+        assert_eq!(outcomes, [Err(error.clone()), Err(error)]);
     }
 
     #[test]

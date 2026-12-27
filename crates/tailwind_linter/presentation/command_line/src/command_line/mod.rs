@@ -83,7 +83,9 @@ impl CommandLine {
         self.try_compose_setting().and_then(|setting| {
             let lint = self.arguments.compose_lint(&setting);
             let dialogue = Dialogue::from((input, output, self.environment.palette()));
-            let linter = Linter::from(Adapters::from((&setting, dialogue)));
+            let maybe_cache_directory = self.environment.maybe_cache_directory();
+            let adapters = Adapters::from((&setting, maybe_cache_directory, dialogue));
+            let linter = Linter::from(adapters);
             linter
                 .dispatch_command(lint)
                 .map_err(CommandLineError::from)
@@ -94,6 +96,7 @@ impl CommandLine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::environment::tests::fixture::environment_factory;
     use clap::Parser;
     use std::fs;
     use std::io::Cursor;
@@ -139,10 +142,14 @@ mod tests {
             fs::read_to_string(temp_dir.path().join("a.rs")).unwrap()
         }
 
-        pub(super) fn dispatch_arguments(arguments: &[&str], answers: &str) -> Reaction {
+        pub(super) fn dispatch_arguments(
+            cache_home: &Path,
+            arguments: &[&str],
+            answers: &str,
+        ) -> Reaction {
             let program = ["tw-lint"];
             let arguments = Arguments::parse_from(program.iter().chain(arguments));
-            let command_line = CommandLine::from((arguments, Environment::from(false)));
+            let command_line = CommandLine::from((arguments, environment_factory(cache_home)));
             let input = Cursor::new(String::from(answers));
             let mut output = Vec::new();
             let mut error_output = Vec::new();
@@ -161,7 +168,11 @@ mod tests {
         ) -> Reaction {
             let root = temp_dir.path().to_str().unwrap();
             let root_arguments = ["--root", root, "--css", "tailwind.css", "--source", "*.rs"];
-            dispatch_arguments(&[&root_arguments, arguments].concat(), answers)
+            dispatch_arguments(
+                &temp_dir.path().join("cache"),
+                &[&root_arguments, arguments].concat(),
+                answers,
+            )
         }
     }
 
@@ -182,6 +193,16 @@ mod tests {
         assert_eq!(reaction.output, expectation);
         assert_eq!(reaction.exit_code, ExitCode::FAILURE);
         assert_eq!(helper::read_source(&temp_dir), text);
+        assert_eq!(
+            fs::read_dir(temp_dir.path().join("cache/tw-lint"))
+                .unwrap()
+                .count(),
+            1
+        );
+        assert_eq!(
+            helper::lint_source(&temp_dir, &BLOCK_ARGUMENTS, ""),
+            reaction
+        );
     }
 
     #[test]
@@ -235,7 +256,7 @@ mod tests {
         let arguments = ["--config", configuration, "--root", root];
         let arguments = [&arguments[..], &BLOCK_ARGUMENTS].concat();
 
-        let reaction = helper::dispatch_arguments(&arguments, "");
+        let reaction = helper::dispatch_arguments(temp_dir.path(), &arguments, "");
 
         let expectation = "Error: no class blocks matched --class-container";
         assert_eq!(reaction.exit_code, ExitCode::FAILURE);
@@ -244,9 +265,11 @@ mod tests {
 
     #[test]
     fn an_invalid_setting_is_an_error() {
+        let cache_home = Path::new("/absent");
         let argument_list: [&[&str]; 2] = [&[], &["--config", "/absent.toml"]];
 
-        let reactions = argument_list.map(|arguments| helper::dispatch_arguments(arguments, ""));
+        let reactions = argument_list
+            .map(|arguments| helper::dispatch_arguments(cache_home, arguments, ""));
 
         let expectation = "Error: --css (or css in config) is required\n";
         assert_eq!(reactions[0].error_output, expectation);

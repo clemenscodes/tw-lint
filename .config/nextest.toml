@@ -1,5 +1,5 @@
 [profile.default]
-default-filter = "not (package(=tailwind_linter_infrastructure_language_server_tailwind) | package(=tailwind_linter_infrastructure_setting_source_toml) | package(=tailwind_linter_infrastructure_source_tree_file_system) | package(=tailwind_linter_presentation_command_line))"
+default-filter = "not (package(=tailwind_linter_infrastructure_finding_cache_file_system) | package(=tailwind_linter_infrastructure_language_server_tailwind) | package(=tailwind_linter_infrastructure_setting_source_toml) | package(=tailwind_linter_infrastructure_source_tree_file_system) | package(=tailwind_linter_presentation_command_line))"
 
 [profile.debug]
 fail-fast = true

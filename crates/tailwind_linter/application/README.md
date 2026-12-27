@@ -1,7 +1,7 @@
 # tailwind_linter_application
 
 The use cases of the linter and the ports they need. `Linter` answers the command `Lint` through the ports
-`Dialogue`, `LanguageServer` with its `Session`, and `SourceTree`. A `Setting` is resolved from the layers
+`Dialogue`, `FindingCache`, `LanguageServer` with its `Session`, and `SourceTree`. A `Setting` is resolved from the layers
 the port `SettingSource` and the command line yield.
 
 The tests are pure unit tests: `cargo nextest run --profile debug -p tailwind_linter_application`.

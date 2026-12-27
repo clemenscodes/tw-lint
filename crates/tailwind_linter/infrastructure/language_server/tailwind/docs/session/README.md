@@ -11,10 +11,16 @@ reports a change, because one lint judges one state of the style sheet.
 At most one document is open. The server retains every open document, and a tree of many files exhausts its
 memory otherwise.
 
-The session never waits without a limit. A thread reads the messages of the server, and the session ends with an
-error once the server sends nothing for the silence limit. A style sheet that the server cannot load ends the
+The session never waits without a limit. One thread reads the messages of the server and another one writes the
+messages to it, so neither side blocks the other. The session ends with an error once the server sends nothing for
+the silence limit. A style sheet that the server cannot load ends the
 session at once, because the server only reports it as a log message and never judges a document afterwards.
-The process of the server ends with the session, also after an error.
+The process of the server ends with the session, also after an error. The session never requests a shutdown and
+never waits for one: every finding has arrived by then, and a server that starts anew at this moment never answers.
+
+The class document opens before the connection answers the first request for the configuration. The server
+starts its project only after this answer. It never inspects a document that opens between the start of its
+projects and the end of its own start.
 
 ## Several servers
 

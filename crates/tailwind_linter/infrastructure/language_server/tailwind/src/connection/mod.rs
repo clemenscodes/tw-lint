@@ -5,30 +5,30 @@ use lsp_types::{Diagnostic, PublishDiagnosticsParams};
 use serde_json::Value;
 use std::io::{self, BufRead, Write};
 use std::iter;
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::Duration;
 use url::Url;
 
 #[derive(Debug)]
-pub(crate) struct Connection<OutputType> {
+pub(crate) struct Connection {
     message_receiver: Receiver<io::Result<Message>>,
     silence_limit: Duration,
-    output: OutputType,
+    output_sender: Sender<Message>,
     server_setting: Value,
     request_count: i32,
     publications: Vec<PublishDiagnosticsParams>,
 }
 
-impl<OutputType> Layer for Connection<OutputType> {
+impl Layer for Connection {
     type Layer = InfrastructureLayer;
 }
 
-impl<InputType: BufRead + Send + 'static, OutputType> From<(InputType, OutputType, Value, Duration)>
-    for Connection<OutputType>
+impl<InputType: BufRead + Send + 'static, OutputType: Write + Send + 'static>
+    From<(InputType, OutputType, Value, Duration)> for Connection
 {
     fn from(
-        (mut input, output, server_setting, silence_limit): (
+        (mut input, mut output, server_setting, silence_limit): (
             InputType,
             OutputType,
             Value,
@@ -40,10 +40,16 @@ impl<InputType: BufRead + Send + 'static, OutputType> From<(InputType, OutputTyp
             iter::from_fn(|| Message::read(&mut input).transpose())
                 .try_for_each(|message| message_sender.send(message))
         });
+        let (output_sender, output_receiver) = mpsc::channel::<Message>();
+        thread::spawn(move || {
+            output_receiver
+                .iter()
+                .try_for_each(|message| message.write(&mut output))
+        });
         Self {
             message_receiver,
             silence_limit,
-            output,
+            output_sender,
             server_setting,
             request_count: 0,
             publications: Vec::new(),
@@ -51,21 +57,17 @@ impl<InputType: BufRead + Send + 'static, OutputType> From<(InputType, OutputTyp
     }
 }
 
-impl<OutputType: Write> Connection<OutputType> {
+impl Connection {
     const PUBLICATION_METHOD: &str = "textDocument/publishDiagnostics";
     const CONFIGURATION_METHOD: &str = "workspace/configuration";
     const SETTING_SECTION: &str = "tailwindCSS";
     const LOG_METHOD: &str = "window/logMessage";
     const PROJECT_ERROR_START: &str = "Tailwind CSS: ";
 
-    pub(crate) fn try_send_notification(
-        &mut self,
-        method: &str,
-        params: Value,
-    ) -> Result<(), LanguageServerError> {
+    pub(crate) fn send_notification(&self, method: &str, params: Value) {
         let method = String::from(method);
         let notification = Notification { method, params };
-        self.try_send_message(Message::Notification(notification))
+        self.send_message(Message::Notification(notification));
     }
 
     pub(crate) fn try_request(
@@ -80,7 +82,7 @@ impl<OutputType: Write> Connection<OutputType> {
             method: String::from(method),
             params,
         };
-        self.try_send_message(Message::Request(request))?;
+        self.send_message(Message::Request(request));
         loop {
             match self.try_receive_message()? {
                 Message::Response(response) if response.id == request_identifier => {
@@ -116,10 +118,8 @@ impl<OutputType: Write> Connection<OutputType> {
         }
     }
 
-    fn try_send_message(&mut self, message: Message) -> Result<(), LanguageServerError> {
-        message
-            .write(&mut self.output)
-            .map_err(LanguageServerError::from)
+    fn send_message(&self, message: Message) {
+        drop(self.output_sender.send(message));
     }
 
     fn try_receive_message(&mut self) -> Result<Message, LanguageServerError> {
@@ -134,7 +134,8 @@ impl<OutputType: Write> Connection<OutputType> {
             Message::Request(request) => {
                 let answer = self.compose_answer(&request);
                 let response = Response::new_ok(request.id, answer);
-                self.try_send_message(Message::Response(response))
+                self.send_message(Message::Response(response));
+                Ok(())
             }
             Message::Notification(notification)
                 if notification.method == Self::PUBLICATION_METHOD => {
@@ -177,7 +178,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::connection::tests::helper::{cursor_factory, read_messages};
     use serde_json::json;
-    use std::io::{BufReader, Cursor};
+    use std::io::{BufReader, Cursor, PipeReader};
 
     pub(crate) const SILENCE_LIMIT: Duration = Duration::from_secs(5);
 
@@ -196,8 +197,8 @@ pub(crate) mod tests {
             Cursor::new(bytes)
         }
 
-        pub(crate) fn read_messages(output: Vec<u8>) -> Vec<Value> {
-            let mut input = Cursor::new(output);
+        pub(crate) fn read_messages(output_receiver: PipeReader) -> Vec<Value> {
+            let mut input = BufReader::new(output_receiver);
             let mut messages = Vec::new();
             while let Some(message) = Message::read(&mut input).unwrap() {
                 messages.push(serde_json::to_value(message).unwrap());
@@ -216,17 +217,13 @@ pub(crate) mod tests {
             json!({ "id": 9, "result": "foreign" }),
             json!({ "id": 1, "result": "own" }),
         ]);
-        let mut output = Vec::new();
-        let mut connection = Connection::from((
-            input,
-            &mut output,
-            json!("setting"),
-            SILENCE_LIMIT,
-        ));
+        let (output_receiver, output) = io::pipe().unwrap();
+        let mut connection = Connection::from((input, output, json!("setting"), SILENCE_LIMIT));
 
         let answer = connection.try_request("initialize", json!({})).unwrap();
 
-        let messages = read_messages(output);
+        drop(connection);
+        let messages = read_messages(output_receiver);
         assert_eq!(answer, "own");
         assert_eq!(messages[0]["method"], "initialize");
         assert_eq!(messages[1]["result"], json!(["setting", null, null]));

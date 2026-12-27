@@ -7,9 +7,7 @@ use domain_driven_design_core::adapter::Adapter;
 use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
 use domain_driven_design_core::port::{DrivenPort, Port};
 use std::collections::BTreeMap;
-use std::io::BufWriter;
 use std::num::NonZero;
-use std::process::ChildStdin;
 use std::sync::mpsc;
 use std::thread;
 use tailwind_linter_application::language_server::document_finding::DocumentFinding;
@@ -21,8 +19,8 @@ use tailwind_linter_core_class::list::ClassList;
 #[derive(Debug)]
 pub struct Session {
     language_server: LanguageServer,
-    first_session: ServerSession<BufWriter<ChildStdin>>,
-    maybe_sessions: Vec<Option<ServerSession<BufWriter<ChildStdin>>>>,
+    first_session: ServerSession,
+    maybe_sessions: Vec<Option<ServerSession>>,
 }
 
 impl Layer for Session {
@@ -35,10 +33,8 @@ impl Port for Session {}
 
 impl DrivenPort for Session {}
 
-impl From<(LanguageServer, ServerSession<BufWriter<ChildStdin>>)> for Session {
-    fn from(
-        (language_server, first_session): (LanguageServer, ServerSession<BufWriter<ChildStdin>>),
-    ) -> Self {
+impl From<(LanguageServer, ServerSession)> for Session {
+    fn from((language_server, first_session): (LanguageServer, ServerSession)) -> Self {
         Self {
             language_server,
             first_session,

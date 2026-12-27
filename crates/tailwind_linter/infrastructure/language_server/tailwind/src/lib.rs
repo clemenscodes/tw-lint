@@ -17,7 +17,7 @@ use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
 use domain_driven_design_core::port::{DrivenPort, Port};
 use std::fs;
 use std::io::{BufReader, BufWriter};
-use std::process::{ChildStdin, Stdio};
+use std::process::Stdio;
 use std::time::Duration;
 use tailwind_linter_application::language_server::LanguageServer as LanguageServerPort;
 use url::Url;
@@ -58,9 +58,7 @@ impl LanguageServer {
             })
     }
 
-    fn try_start_session(
-        &self,
-    ) -> Result<ServerSession<BufWriter<ChildStdin>>, LanguageServerError> {
+    fn try_start_session(&self) -> Result<ServerSession, LanguageServerError> {
         let root_url = self.try_resolve_root_url()?;
         let mut command = self.configuration.compose_command();
         let mut child = command
@@ -95,8 +93,8 @@ impl LanguageServer {
 
     pub(crate) fn try_reuse_session<'session>(
         &self,
-        maybe_session: &'session mut Option<ServerSession<BufWriter<ChildStdin>>>,
-    ) -> Result<&'session mut ServerSession<BufWriter<ChildStdin>>, LanguageServerError> {
+        maybe_session: &'session mut Option<ServerSession>,
+    ) -> Result<&'session mut ServerSession, LanguageServerError> {
         match maybe_session {
             Some(session) => Ok(session),
             None => self

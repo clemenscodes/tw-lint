@@ -67,6 +67,8 @@
 "Open Document" = "To notify the server that a document is open."
 "Outcome Receiver" = "The end of the channel that yields the findings of the further servers."
 "Outcome Sender" = "The end of the channel that receives the findings of a further server."
+"Output Receiver" = "The end of the channel that yields the messages for the server."
+"Output Sender" = "The end of the channel that receives the messages for the server."
 "Params" = "The parameters of a message."
 "Parse List" = "To return the elements of an answer."
 "Part" = "The distinct lists one server inspects."

@@ -14,7 +14,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
-use std::io::Write;
 use std::path::Path;
 use std::process;
 use tailwind_linter_application::language_server::document_finding::DocumentFinding;
@@ -27,8 +26,8 @@ use tailwind_linter_core_class::list::ClassList;
 use url::Url;
 
 #[derive(Debug)]
-pub(crate) struct ServerSession<OutputType> {
-    connection: Connection<OutputType>,
+pub(crate) struct ServerSession {
+    connection: Connection,
     root_url: Url,
     languages: BTreeMap<String, String>,
     maybe_server_process: Option<ServerProcess>,
@@ -36,27 +35,27 @@ pub(crate) struct ServerSession<OutputType> {
     class_document_version: i32,
 }
 
-impl<OutputType> Layer for ServerSession<OutputType> {
+impl Layer for ServerSession {
     type Layer = InfrastructureLayer;
 }
 
-impl<OutputType> Adapter for ServerSession<OutputType> {}
+impl Adapter for ServerSession {}
 
-impl<OutputType> Port for ServerSession<OutputType> {}
+impl Port for ServerSession {}
 
-impl<OutputType> DrivenPort for ServerSession<OutputType> {}
+impl DrivenPort for ServerSession {}
 
-impl<OutputType>
+impl
     From<(
-        Connection<OutputType>,
+        Connection,
         Url,
         BTreeMap<String, String>,
         Option<ServerProcess>,
-    )> for ServerSession<OutputType>
+    )> for ServerSession
 {
     fn from(
         (connection, root_url, languages, maybe_server_process): (
-            Connection<OutputType>,
+            Connection,
             Url,
             BTreeMap<String, String>,
             Option<ServerProcess>,
@@ -73,7 +72,7 @@ impl<OutputType>
     }
 }
 
-impl<OutputType: Write> ServerSession<OutputType> {
+impl ServerSession {
     const CLASS_DOCUMENT_NAME: &str = "__twlint_synthetic.html";
 
     pub(crate) fn try_exchange_capabilities(mut self) -> Result<Self, LanguageServerError> {
@@ -98,44 +97,34 @@ impl<OutputType: Write> ServerSession<OutputType> {
         });
         let initialization = self.connection.try_request("initialize", params)?;
         self.diagnostic_provider = !initialization["capabilities"]["diagnosticProvider"].is_null();
-        self.connection
-            .try_send_notification("initialized", json!({}))
-            .map(|()| self)
+        self.connection.send_notification("initialized", json!({}));
+        Ok(self)
     }
 
-    fn try_open_document(
-        &mut self,
-        url: &Url,
-        language: &str,
-        text: &str,
-    ) -> Result<(), LanguageServerError> {
+    fn open_document(&self, url: &Url, language: &str, text: &str) {
         let params = json!({ "textDocument": {
             "uri": url, "languageId": language, "version": 1, "text": text
         } });
         self.connection
-            .try_send_notification("textDocument/didOpen", params)
+            .send_notification("textDocument/didOpen", params);
     }
 
-    fn try_close_document(&mut self, url: &Url) -> Result<(), LanguageServerError> {
+    fn close_document(&self, url: &Url) {
         let params = json!({ "textDocument": { "uri": url } });
         self.connection
-            .try_send_notification("textDocument/didClose", params)
+            .send_notification("textDocument/didClose", params);
     }
 
-    fn try_change_class_document(
-        &mut self,
-        url: &Url,
-        text: String,
-    ) -> Result<(), LanguageServerError> {
+    fn change_class_document(&self, url: &Url, text: &str) {
         if self.class_document_version == 1 {
-            return self.try_open_document(url, "html", &text);
+            return self.open_document(url, "html", text);
         }
         let params = json!({
             "textDocument": { "uri": url, "version": self.class_document_version },
             "contentChanges": [{ "text": text }]
         });
         self.connection
-            .try_send_notification("textDocument/didChange", params)
+            .send_notification("textDocument/didChange", params);
     }
 
     fn compose_class_document_url(&self) -> Url {
@@ -169,7 +158,7 @@ impl<OutputType: Write> ServerSession<OutputType> {
         source_document: &SourceDocument,
     ) -> Result<Vec<Diagnostic>, LanguageServerError> {
         let language = self.select_language(source_document.source_path().absolute_path());
-        self.try_open_document(url, &language, source_document.text())?;
+        self.open_document(url, &language, source_document.text());
         let params = json!({ "textDocument": { "uri": url } });
         if self.diagnostic_provider {
             return self
@@ -247,7 +236,7 @@ impl<OutputType: Write> ServerSession<OutputType> {
     }
 }
 
-impl<OutputType: Write> SessionPort for ServerSession<OutputType> {
+impl SessionPort for ServerSession {
     type SessionError = LanguageServerError;
 
     fn try_inspect_class_lists(
@@ -257,7 +246,7 @@ impl<OutputType: Write> SessionPort for ServerSession<OutputType> {
         let url = self.compose_class_document_url();
         self.class_document_version += 1;
         let class_document = ClassDocument::from((class_lists, self.class_document_version));
-        self.try_change_class_document(&url, class_document.to_string())?;
+        self.change_class_document(&url, &class_document.to_string());
         self.connection
             .try_await_diagnostics(&url, |diagnostic| class_document.matches_marker(diagnostic))
             .map(|diagnostics| class_document.translate_diagnostics(diagnostics))
@@ -273,7 +262,8 @@ impl<OutputType: Write> SessionPort for ServerSession<OutputType> {
             .into_iter()
             .map(Self::translate_diagnostic)
             .collect();
-        self.try_close_document(&url).map(|()| document_findings)
+        self.close_document(&url);
+        Ok(document_findings)
     }
 
     fn try_fix_document(
@@ -287,19 +277,13 @@ impl<OutputType: Write> SessionPort for ServerSession<OutputType> {
             text_edits.extend(self.try_list_text_edits(&url, &diagnostic)?);
         }
         let text = DocumentText::from(source_document.text()).rewrite_text(text_edits);
-        self.try_close_document(&url)
-            .map(|()| SourceDocument::from((source_path.clone(), text)))
+        self.close_document(&url);
+        Ok(SourceDocument::from((source_path.clone(), text)))
     }
 
-    fn try_close_session(mut self) -> Result<(), Self::SessionError> {
-        if self.class_document_version > 0 {
-            let url = self.compose_class_document_url();
-            self.try_close_document(&url)?;
-        }
-        self.connection.try_request("shutdown", Value::Null)?;
-        self.connection
-            .try_send_notification("exit", Value::Null)
-            .map(|()| drop(self.maybe_server_process))
+    fn try_close_session(self) -> Result<(), Self::SessionError> {
+        drop(self.maybe_server_process);
+        Ok(())
     }
 }
 
@@ -308,11 +292,9 @@ mod tests {
     use super::*;
     use crate::connection::tests::SILENCE_LIMIT;
     use crate::connection::tests::helper::{cursor_factory, read_messages};
-    use std::io::Cursor;
+    use std::io::{self, PipeWriter};
     use std::path::PathBuf;
     use tailwind_linter_application::source_tree::path::SourcePath;
-
-    type MemorySession<'output> = ServerSession<Cursor<&'output mut [u8]>>;
 
     mod fixture {
         use super::*;
@@ -356,58 +338,37 @@ mod tests {
     mod helper {
         use super::*;
 
-        const OUTPUT_SIZE: usize = 8192;
-
-        pub(super) fn session_factory<'output>(
+        pub(super) fn session_factory(
             messages: &[Value],
-            output: &'output mut [u8],
-        ) -> Result<MemorySession<'output>, LanguageServerError> {
+            output: PipeWriter,
+        ) -> Result<ServerSession, LanguageServerError> {
             let input = cursor_factory(messages);
-            let connection = Connection::from((
-                input,
-                Cursor::new(output),
-                Value::Null,
-                SILENCE_LIMIT,
-            ));
+            let connection = Connection::from((input, output, Value::Null, SILENCE_LIMIT));
             let root_url = Url::parse("file:///root/").unwrap();
             let languages = BTreeMap::from([(String::from("rust"), String::from("html"))]);
             ServerSession::from((connection, root_url, languages, None)).try_exchange_capabilities()
         }
 
-        pub(super) fn count_bytes(output: &[u8]) -> usize {
-            output.iter().rposition(|byte| *byte != 0).unwrap() + 1
-        }
-
         pub(super) fn expect_requests<Outcome>(
             messages: &[Value],
-            map_session: impl Fn(&mut MemorySession<'_>) -> Result<Outcome, LanguageServerError>,
+            map_session: impl Fn(&mut ServerSession) -> Result<Outcome, LanguageServerError>,
         ) -> (Outcome, Vec<Value>) {
-            let mut output = vec![0; OUTPUT_SIZE];
-            let mut session = session_factory(messages, &mut output).unwrap();
+            let (output_receiver, output) = io::pipe().unwrap();
+            let mut session = session_factory(messages, output).unwrap();
             let outcome = map_session(&mut session).unwrap();
             session.try_close_session().unwrap();
-            output.truncate(count_bytes(&output));
-            (outcome, read_messages(output))
+            (outcome, read_messages(output_receiver))
         }
 
         pub(super) fn assert_errors<Outcome>(
             messages: &[Value],
-            map_session: impl Fn(&mut MemorySession<'_>) -> Result<Outcome, LanguageServerError>,
+            map_session: impl Fn(&mut ServerSession) -> Result<Outcome, LanguageServerError>,
         ) {
-            let try_map_session = |messages: &[Value], output: &mut [u8]| {
-                session_factory(messages, output).and_then(|mut session| {
-                    map_session(&mut session).and_then(|_| session.try_close_session())
-                })
-            };
             for message_count in 0..messages.len() {
-                let mut output = vec![0; OUTPUT_SIZE];
-                assert!(try_map_session(&messages[..message_count], &mut output).is_err());
-            }
-            let mut output = vec![0; OUTPUT_SIZE];
-            try_map_session(messages, &mut output).unwrap();
-            for output_size in 0..count_bytes(&output) {
-                let mut last_output = vec![0; output_size];
-                assert!(try_map_session(messages, &mut last_output).is_err());
+                let (_output_receiver, output) = io::pipe().unwrap();
+                let outcome = session_factory(&messages[..message_count], output)
+                    .and_then(|mut session| map_session(&mut session).map(drop));
+                assert!(outcome.is_err());
             }
         }
     }
@@ -416,15 +377,15 @@ mod tests {
     fn class_lists_share_one_document() {
         let messages = [
             fixture::initialization_factory(json!({})),
+            json!({ "id": 7, "method": "client/registerCapability", "params": {} }),
             fixture::publication_factory("foreign.html", 1),
             fixture::publication_factory("__twlint_synthetic.html", 0),
             fixture::publication_factory("__twlint_synthetic.html", 1),
             fixture::publication_factory("__twlint_synthetic.html", 1),
             fixture::publication_factory("__twlint_synthetic.html", 2),
-            json!({ "id": 2, "result": null }),
         ];
         let class_lists = [ClassList::from("block flex")];
-        let map_session = |session: &mut MemorySession<'_>| {
+        let map_session = |session: &mut ServerSession| {
             session
                 .try_inspect_class_lists(&class_lists)
                 .and_then(|_| session.try_inspect_class_lists(&class_lists))
@@ -434,16 +395,14 @@ mod tests {
 
         let methods: Vec<&str> = requests
             .iter()
-            .map(|request| request["method"].as_str().unwrap())
+            .map(|request| request["method"].as_str().unwrap_or("response"))
             .collect();
         let expectation = [
             "initialize",
             "initialized",
             "textDocument/didOpen",
+            "response",
             "textDocument/didChange",
-            "textDocument/didClose",
-            "shutdown",
-            "exit",
         ];
         assert_eq!(class_findings.len(), 1);
         assert_eq!(methods, expectation);
@@ -453,12 +412,9 @@ mod tests {
             capabilities["workspace"]["didChangeWatchedFiles"],
             expectation
         );
-        let document = &requests[3]["params"]["textDocument"];
+        let document = &requests[4]["params"]["textDocument"];
         assert_eq!(document["uri"], "file:///root/__twlint_synthetic.html");
         assert_eq!(document["version"], 2);
-        let request = json!({ "id": 7, "method": "client/registerCapability", "params": {} });
-        let [initialization, publications @ ..] = messages;
-        let messages = [vec![initialization, request], publications.to_vec()].concat();
         helper::assert_errors(&messages, map_session);
     }
 
@@ -470,10 +426,9 @@ mod tests {
         let messages = [
             fixture::initialization_factory(json!({ "diagnosticProvider": {} })),
             json!({ "id": 2, "result": { "items": diagnostics } }),
-            json!({ "id": 3, "result": null }),
         ];
         let source_document = fixture::source_document_factory();
-        let map_session = |session: &mut MemorySession<'_>| {
+        let map_session = |session: &mut ServerSession| {
             session.try_inspect_document(&source_document)
         };
 
@@ -500,10 +455,9 @@ mod tests {
             fixture::initialization_factory(json!({})),
             fixture::publication_factory("a.rs", 1),
             json!({ "id": 2, "error": error }),
-            json!({ "id": 3, "result": null }),
         ];
         let source_document = fixture::source_document_factory();
-        let map_session = |session: &mut MemorySession<'_>| {
+        let map_session = |session: &mut ServerSession| {
             session.try_inspect_document(&source_document)
         };
 
@@ -523,12 +477,9 @@ mod tests {
             fixture::initialization_factory(json!({ "diagnosticProvider": {} })),
             json!({ "id": 2, "result": { "items": diagnostics } }),
             json!({ "id": 3, "result": code_actions }),
-            json!({ "id": 4, "result": null }),
         ];
         let source_document = fixture::source_document_factory();
-        let map_session = |session: &mut MemorySession<'_>| {
-            session.try_fix_document(&source_document)
-        };
+        let map_session = |session: &mut ServerSession| session.try_fix_document(&source_document);
 
         let (fixed_document, _) = helper::expect_requests(&messages, map_session);
 
@@ -539,8 +490,8 @@ mod tests {
     #[test]
     fn a_relative_path_is_an_error() {
         let messages = [fixture::initialization_factory(json!({}))];
-        let mut output = [0; 2048];
-        let mut session = helper::session_factory(&messages, &mut output).unwrap();
+        let (_output_receiver, output) = io::pipe().unwrap();
+        let mut session = helper::session_factory(&messages, output).unwrap();
         let source_path = SourcePath::from((Path::new("/root"), PathBuf::from("a.html")));
         let source_document = SourceDocument::from((source_path, String::new()));
 

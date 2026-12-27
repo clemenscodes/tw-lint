@@ -54,7 +54,7 @@ impl<'lint, LinterPortsType> From<(&'lint LinterPortsType, &'lint BlockScanner)>
 }
 
 impl<LinterPortsType> BlockLinter<'_, LinterPortsType> {
-    pub(crate) const BATCH_SIZE: usize = 2000;
+    pub(crate) const BATCH_SIZE: usize = 8000;
 }
 
 impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {

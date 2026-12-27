@@ -1,13 +1,14 @@
 use crate::error::LanguageServerError;
 use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
 use lsp_server::{Message, Notification, Request, RequestId, Response};
-use lsp_types::{Diagnostic, PublishDiagnosticsParams, Url};
+use lsp_types::{Diagnostic, PublishDiagnosticsParams};
 use serde_json::Value;
 use std::io::{self, BufRead, Write};
 use std::iter;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
+use url::Url;
 
 #[derive(Debug)]
 pub(crate) struct Connection<OutputType> {
@@ -83,13 +84,10 @@ impl<OutputType: Write> Connection<OutputType> {
         loop {
             match self.try_receive_message()? {
                 Message::Response(response) if response.id == request_identifier => {
-                    return match response.error {
-                        Some(error) => {
-                            let method = String::from(method);
-                            Err(LanguageServerError::Response { method, error })
-                        }
-                        None => Ok(response.result.unwrap_or_default()),
-                    };
+                    return response.response_result.map_err(|error| {
+                        let method = String::from(method);
+                        LanguageServerError::Response { method, error }
+                    });
                 }
                 message => self.try_answer_message(message)?,
             }
@@ -98,7 +96,7 @@ impl<OutputType: Write> Connection<OutputType> {
 
     pub(crate) fn drain_diagnostics(&mut self, url: &Url) -> Vec<Diagnostic> {
         self.publications
-            .extract_if(.., |publication| publication.uri == *url)
+            .extract_if(.., |publication| publication.uri.as_str() == url.as_str())
             .flat_map(|publication| publication.diagnostics)
             .collect()
     }

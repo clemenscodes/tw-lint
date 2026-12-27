@@ -11,15 +11,16 @@ pub use session::Session;
 use crate::configuration::ServerConfiguration;
 use crate::connection::Connection;
 use crate::server_process::ServerProcess;
+use crate::session::server_session::ServerSession;
 use domain_driven_design_core::adapter::Adapter;
 use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
 use domain_driven_design_core::port::{DrivenPort, Port};
-use lsp_types::Url;
 use std::fs;
 use std::io::{BufReader, BufWriter};
 use std::process::{ChildStdin, Stdio};
 use std::time::Duration;
 use tailwind_linter_application::language_server::LanguageServer as LanguageServerPort;
+use url::Url;
 
 #[derive(Clone, Debug)]
 pub struct LanguageServer {
@@ -56,13 +57,10 @@ impl LanguageServer {
                 Url::from_directory_path(&path).or(Err(LanguageServerError::Path { path }))
             })
     }
-}
 
-impl LanguageServerPort for LanguageServer {
-    type LanguageServerError = LanguageServerError;
-    type Session = Session<BufWriter<ChildStdin>>;
-
-    fn try_open_session(&self) -> Result<Self::Session, Self::LanguageServerError> {
+    fn try_start_session(
+        &self,
+    ) -> Result<ServerSession<BufWriter<ChildStdin>>, LanguageServerError> {
         let root_url = self.try_resolve_root_url()?;
         let mut command = self.configuration.compose_command();
         let mut child = command
@@ -85,14 +83,36 @@ impl LanguageServerPort for LanguageServer {
             })
             .map(|connection| {
                 let languages = self.configuration.languages().clone();
-                Session::from((
+                ServerSession::from((
                     connection,
                     root_url,
                     languages,
                     Some(ServerProcess::from(child)),
                 ))
             })
-            .and_then(Session::try_exchange_capabilities)
+            .and_then(ServerSession::try_exchange_capabilities)
+    }
+
+    pub(crate) fn try_reuse_session<'session>(
+        &self,
+        maybe_session: &'session mut Option<ServerSession<BufWriter<ChildStdin>>>,
+    ) -> Result<&'session mut ServerSession<BufWriter<ChildStdin>>, LanguageServerError> {
+        match maybe_session {
+            Some(session) => Ok(session),
+            None => self
+                .try_start_session()
+                .map(|session| maybe_session.insert(session)),
+        }
+    }
+}
+
+impl LanguageServerPort for LanguageServer {
+    type LanguageServerError = LanguageServerError;
+    type Session = Session;
+
+    fn try_open_session(&self) -> Result<Self::Session, Self::LanguageServerError> {
+        self.try_start_session()
+            .map(|first_session| Session::from((self.clone(), first_session)))
     }
 }
 
@@ -102,8 +122,11 @@ mod tests {
     use std::env;
     use std::path::{Path, PathBuf};
     use tailwind_linter_application::language_server::session::Session as SessionPort;
+    use tailwind_linter_application::language_server::session::class_finding::ClassFinding;
     use tailwind_linter_application::setting::Setting;
     use tailwind_linter_application::setting::layer::SettingLayer;
+    use tailwind_linter_application::source_tree::document::SourceDocument;
+    use tailwind_linter_application::source_tree::path::SourcePath;
     use tailwind_linter_core_class::list::ClassList;
     use tailwind_linter_core_finding::Finding;
 
@@ -144,6 +167,89 @@ mod tests {
             .count();
         assert_eq!(suggestion_count, 1);
         assert_eq!(class_findings.len(), 3);
+        session.try_close_session().unwrap();
+    }
+
+    #[test]
+    fn several_servers_share_a_batch_and_report_in_its_order() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/assets");
+        let server_program = PathBuf::from(env::var_os("TW_LINT_SERVER").unwrap());
+        let language_server = helper::language_server_factory(&root, &server_program);
+        let mut session = language_server.try_open_session().unwrap();
+        let mut class_lists: Vec<ClassList> = (0..500)
+            .map(|list_index| ClassList::from(format!("order-{list_index}").as_str()))
+            .collect();
+        for list_index in [0, 499, 250, 499] {
+            class_lists.insert(list_index, ClassList::from("w-[100%] flex"));
+        }
+        class_lists.push(ClassList::from("h-[100%] flex"));
+
+        let class_findings = session.try_inspect_class_lists(&class_lists).unwrap();
+
+        let list_indices: Vec<usize> = class_findings
+            .iter()
+            .map(ClassFinding::list_index)
+            .collect();
+        let expectation: Vec<usize> = class_lists
+            .iter()
+            .enumerate()
+            .filter(|(_, class_list)| class_list.to_string().contains("100%"))
+            .map(|(list_index, _)| list_index)
+            .collect();
+        assert_eq!(expectation.len(), 5);
+        assert_eq!(list_indices, expectation);
+        let next_class_findings = session.try_inspect_class_lists(&class_lists).unwrap();
+        assert_eq!(next_class_findings, class_findings);
+        assert_eq!(session.try_inspect_class_lists(&[]).unwrap(), []);
+        session.try_close_session().unwrap();
+    }
+
+    #[test]
+    fn a_further_server_that_never_starts_is_an_error() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/assets");
+        let server_program = PathBuf::from(env::var_os("TW_LINT_SERVER").unwrap());
+        let language_server = helper::language_server_factory(&root, &server_program);
+        let first_session = language_server.try_start_session().unwrap();
+        let language_server = helper::language_server_factory(&root, Path::new("/absent/server"));
+        let mut session = Session::from((language_server, first_session));
+        let class_lists: Vec<ClassList> = (0..500)
+            .map(|list_index| ClassList::from(format!("order-{list_index}").as_str()))
+            .collect();
+
+        let outcome = session.try_inspect_class_lists(&class_lists);
+
+        let text = outcome.unwrap_err().to_string();
+        assert!(text.starts_with("spawning language server `/absent/server`: "));
+    }
+
+    #[test]
+    fn an_absent_style_sheet_is_an_error() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let server_program = PathBuf::from(env::var_os("TW_LINT_SERVER").unwrap());
+        let language_server = helper::language_server_factory(&root, &server_program);
+        let mut session = language_server.try_open_session().unwrap();
+
+        let outcome = session.try_inspect_class_lists(&[ClassList::from("flex")]);
+
+        let text = outcome.unwrap_err().to_string();
+        assert!(text.starts_with("loading the Tailwind project: "));
+    }
+
+    #[test]
+    fn the_first_server_inspects_and_fixes_a_document() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/assets");
+        let server_program = PathBuf::from(env::var_os("TW_LINT_SERVER").unwrap());
+        let language_server = helper::language_server_factory(&root, &server_program);
+        let mut session = language_server.try_open_session().unwrap();
+        let source_path = SourcePath::from((root.as_path(), root.join("a.html")));
+        let text = String::from("<p>a text without a class</p>");
+        let source_document = SourceDocument::from((source_path, text));
+
+        let document_findings = session.try_inspect_document(&source_document).unwrap();
+        let fixed_document = session.try_fix_document(&source_document).unwrap();
+
+        assert_eq!(document_findings, []);
+        assert_eq!(fixed_document, source_document);
         session.try_close_session().unwrap();
     }
 

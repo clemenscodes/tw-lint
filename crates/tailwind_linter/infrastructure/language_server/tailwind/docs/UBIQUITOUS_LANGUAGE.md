@@ -24,19 +24,33 @@
 | Connection | The messages to and from the server. |
 | Connection End | The error of a server that closes the connection. |
 | Coordinate | The line or the character of a position. |
+| Count Servers | To return the count of the servers that share a batch. |
 | Diagnose Document | To open a document and return its diagnostics. |
 | Diagnostic | A position in a document and a sentence about it, as the server reports it. |
 | Diagnostic Provider | The capability of a server that returns diagnostics on request. |
+| Distinct Finding | A finding on a distinct list. |
+| Distinct List | A class list of a batch without its equal ones. |
 | Document Text | The text of a document, whose positions count units of UTF-16. |
 | Drain Diagnostics | To remove the publications for a document and return their diagnostics. |
 | Edit | The change of a document the server proposes. |
 | Exchange Capabilities | To exchange the capabilities of the client and the server. |
 | Extension | The end of a file name after its last dot. |
 | Extraction Setting | The part of the server setting that states where classes are. |
+| First Outcome | The findings of the first session or its error. |
+| First Part | The part of the first session. |
+| First Session | The server session that opens with the session and inspects every document. |
+| Further List | A distinct list outside the first part. |
+| Group List Indices | To return the index groups of a batch in the order of their first index. |
+| Index Group | The indices of all equal class lists of a batch. |
+| Index Map | The indices of a batch by their class list. |
 | Initialization | The answer of the server to the first request. |
 | Input | The messages from the server. |
+| Inspect Distinct Lists | To divide the distinct lists among the servers and return the findings on them. |
 | Item | One element of a list the server returns. |
 | Line Start | The text before the classes of a line of the class document. |
+| List Count | The count of the class lists of a batch. |
+| List Index | The index of a class list in its batch. |
+| List Indices | The indices of equal class lists in their batch. |
 | List Text Edits | To return the edits of the code actions for a diagnostic. |
 | Log Method | The name of the method that reports a log message. |
 | Marker | The text of the last line of the class document that names its version. |
@@ -45,6 +59,7 @@
 | Maybe Conflict | The conflict of a sentence that names two classes. |
 | Maybe Finding | The finding of a diagnostic that is one. |
 | Maybe Server Process | The process of the server, where the session started one. |
+| Maybe Session | A further server session, where a batch was large enough to start it. |
 | Maybe Statement | The sentence of a log message that names an error of the project. |
 | Maybe Suggestion | The suggestion of a diagnostic that names a shorter spelling. |
 | Maybe Text Edits | The edits of a code action that has some for a document. |
@@ -54,9 +69,16 @@
 | Method | The name of a request or a notification. |
 | Notification | A message without a response. |
 | Open Document | To notify the server that a document is open. |
+| Outcome Receiver | The end of the channel that yields the findings of the further servers. |
+| Outcome Sender | The end of the channel that receives the findings of a further server. |
 | Params | The parameters of a message. |
 | Parse List | To return the elements of an answer. |
+| Part | The distinct lists one server inspects. |
+| Part Index | The index of a part among the parts of a batch. |
+| Part Size | The count of the class lists of a part. |
+| Part Start | The index of the first class list of a part. |
 | Precedence | Whether a character comes before a position. |
+| Processor Count | The count of the processors the program may use. |
 | Program | The error of a server that does not start. |
 | Project | The error of a server that cannot load the style sheet. |
 | Project Error Start | The start of a log message about a project the server cannot load. |
@@ -68,17 +90,24 @@
 | Request Identifier | The identifier that joins a response to its request. |
 | Resolve Root Url | To return the address of the root without symbolic links. |
 | Response | A message that answers a request. |
+| Reuse Session | To return a further server session and start it where it is absent. |
 | Root Url | The address of the root of the source tree. |
 | Select Language | To return the language of a file. |
 | Send Message | To write a message to the server. |
 | Send Notification | To send a notification. |
 | Server Configuration | What starts the server and what the server reads as its configuration. |
+| Server Count | The count of the servers that share a batch. |
+| Server Limit | The most servers that share a batch. |
+| Server List Count | The count of the class lists that are worth a further server. |
 | Server Process | The process of the language server, which ends with its session. |
+| Server Session | The exchange of messages with one process of the server. |
 | Server Setting | The object the server requests as its configuration. |
+| Session Count | The count of the further server sessions. |
 | Setting Section | The name of the configuration the server requests. |
 | Silence | The error of a server that sends no message within the silence limit. |
 | Silence Limit | The longest time the session waits for the next message of the server. |
 | Start Position | The first position of a range. |
+| Start Session | To start a process of the server and exchange the capabilities. |
 | Suggestion Code | The code of the diagnostic for a suggestion. |
 | Suggestion Separator | The text before the shorter spelling in a suggestion. |
 | Syntax | The error of an answer that is no answer of the protocol. |

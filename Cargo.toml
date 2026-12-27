@@ -11,7 +11,6 @@ members = [
   "crates/tailwind_linter/infrastructure/setting_source/toml",
   "crates/tailwind_linter/infrastructure/source_tree/file_system",
   "crates/tailwind_linter/presentation/command_line",
-  "gates",
 ]
 
 [workspace.package]
@@ -29,7 +28,6 @@ unsafe_code = "forbid"
 name = "tailwind_linter"
 
 [workspace.dependencies]
-rust_harness_gates = { git = "https://github.com/clemenscodes/rust-harness-gates" }
 domain_driven_design_core = { git = "https://github.com/clemenscodes/ddd" }
 tailwind_linter_application = { path = "crates/tailwind_linter/application" }
 tailwind_linter_core_block = { path = "crates/tailwind_linter/core/block" }

@@ -11,7 +11,6 @@ that do not state the same thing. A row whose name contains `<crate>` is a row f
 | `gates` | check | every gate that judges the tree |
 | `clippy` | check | clippy over every target and every feature of the workspace, with every warning refused |
 | `licenses` | check | the license of every crate against the list of `deny.toml` |
-| `gates` | package | the program that judges the tree, the coverage and the message of a commit |
 | `tw-lint` | package | the program, with the language server of Tailwind CSS on its `PATH` |
 | `default` | package | the package `tw-lint` |
 | `default` | shell | the dev shell `tailwind_linter` |

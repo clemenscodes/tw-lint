@@ -1,19 +1,53 @@
-[package]
-name = "tw-lint"
-version = "0.1.0"
-edition = "2021"
+[workspace]
+resolver = "3"
+members = [
+  "crates/tailwind_linter/application",
+  "crates/tailwind_linter/core/block",
+  "crates/tailwind_linter/core/class",
+  "crates/tailwind_linter/core/finding",
+  "crates/tailwind_linter/infrastructure/dialogue/terminal",
+  "crates/tailwind_linter/infrastructure/language_server/tailwind",
+  "crates/tailwind_linter/infrastructure/setting_source/toml",
+  "crates/tailwind_linter/infrastructure/source_tree/file_system",
+  "crates/tailwind_linter/presentation/command_line",
+  "gates",
+]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+publish = false
 license = "MIT"
 
-[dependencies]
-clap = { version = "4", features = ["derive"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-toml = "0.8"
-lsp-types = "0.95"
-lsp-server = "0.7"
-glob = "0.3"
-regex = "1"
-anyhow = "1"
+[workspace.lints.rust]
+unsafe_code = "forbid"
 
-[dev-dependencies]
-tempfile = "3"
+[workspace.lints.clippy]
+
+[workspace.metadata.crane]
+name = "tailwind_linter"
+
+[workspace.dependencies]
+rust_harness_gates = { git = "https://github.com/clemenscodes/rust-harness-gates" }
+domain_driven_design_core = { git = "https://github.com/clemenscodes/ddd" }
+tailwind_linter_application = { path = "crates/tailwind_linter/application" }
+tailwind_linter_core_block = { path = "crates/tailwind_linter/core/block" }
+tailwind_linter_core_class = { path = "crates/tailwind_linter/core/class" }
+tailwind_linter_core_finding = { path = "crates/tailwind_linter/core/finding" }
+tailwind_linter_infrastructure_dialogue_terminal = { path = "crates/tailwind_linter/infrastructure/dialogue/terminal" }
+tailwind_linter_infrastructure_language_server_tailwind = { path = "crates/tailwind_linter/infrastructure/language_server/tailwind" }
+tailwind_linter_infrastructure_setting_source_toml = { path = "crates/tailwind_linter/infrastructure/setting_source/toml" }
+tailwind_linter_infrastructure_source_tree_file_system = { path = "crates/tailwind_linter/infrastructure/source_tree/file_system" }
+tailwind_linter_presentation_command_line = { path = "crates/tailwind_linter/presentation/command_line" }
+clap = { version = "=4.6.5", features = ["derive", "string"] }
+glob = "=0.3.4"
+lsp-server = "=0.7.9"
+lsp-types = "=0.95.1"
+regex = "=1.13.2"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+tempfile = "=3.27.0"
+toml = "=1.2.3"
+
+[profile.release]
+codegen-units = 1

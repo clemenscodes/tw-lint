@@ -1,0 +1,26 @@
+$schema: '../../../../../.moon/cache/schemas/project.json'
+
+id: 'tailwind_linter_infrastructure_source_tree_file_system'
+language: 'rust'
+stack: 'systems'
+layer: 'library'
+tags: ['crate', 'tailwind_linter', 'infrastructure']
+
+dependsOn:
+  - 'tailwind_linter_application'
+
+tasks:
+  cargo/build/crate:
+    env:
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: '${NATIVE_TEST_RUNNER}'
+
+  cargo/crate:
+    command: 'cargo test --release --locked --tests --package $project'
+    env:
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: '${NATIVE_TEST_RUNNER}'
+    options:
+      mergeArgs: 'replace'
+
+  cargo/coverage:
+    env:
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: '${NATIVE_TEST_RUNNER}'

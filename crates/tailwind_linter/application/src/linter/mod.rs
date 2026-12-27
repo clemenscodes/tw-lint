@@ -1,0 +1,542 @@
+pub mod error;
+pub mod ports;
+pub mod verdict;
+
+mod block_linter;
+mod document_linter;
+
+use crate::lint::Lint;
+use crate::lint::scope::LintScope;
+use crate::linter::block_linter::BlockLinter;
+use crate::linter::document_linter::DocumentLinter;
+use crate::linter::error::LinterPortsError;
+use crate::linter::ports::LinterPorts;
+use crate::linter::verdict::Verdict;
+use domain_driven_design_core::application_service::ApplicationService;
+use domain_driven_design_core::command::SynchronousCommandHandler;
+use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Linter<LinterPortsType> {
+    linter_ports: LinterPortsType,
+}
+
+impl<LinterPortsType> Layer for Linter<LinterPortsType> {
+    type Layer = ApplicationLayer;
+}
+
+impl<LinterPortsType> ApplicationService for Linter<LinterPortsType> {}
+
+impl<LinterPortsType> From<LinterPortsType> for Linter<LinterPortsType> {
+    fn from(linter_ports: LinterPortsType) -> Self {
+        Self { linter_ports }
+    }
+}
+
+impl<LinterPortsType: LinterPorts> SynchronousCommandHandler<Lint> for Linter<LinterPortsType> {
+    type Outcome = Result<Verdict, LinterPortsError<LinterPortsType>>;
+
+    fn dispatch_command(&self, lint: Lint) -> Self::Outcome {
+        match lint.scope() {
+            LintScope::Blocks { block_scanner } => {
+                let block_linter = BlockLinter::from((&self.linter_ports, block_scanner));
+                block_linter.try_lint_blocks(lint.mode())
+            }
+            LintScope::Documents => {
+                let document_linter = DocumentLinter::from(&self.linter_ports);
+                document_linter.try_lint_documents(lint.mode())
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dialogue::Dialogue;
+    use crate::dialogue::choice::Choice;
+    use crate::dialogue::entry::Entry;
+    use crate::dialogue::question::Question;
+    use crate::language_server::LanguageServer;
+    use crate::language_server::document_finding::DocumentFinding;
+    use crate::language_server::document_finding::position::Position;
+    use crate::language_server::document_finding::severity::Severity;
+    use crate::language_server::session::Session;
+    use crate::language_server::session::class_finding::ClassFinding;
+    use crate::lint::mode::LintMode;
+    use crate::linter::error::LinterError;
+    use crate::source_tree::SourceTree;
+    use crate::source_tree::document::SourceDocument;
+    use crate::source_tree::path::SourcePath;
+    use crate::source_tree::path::tests::fixture::source_path_factory;
+    use domain_driven_design_core::adapter::Adapter;
+    use domain_driven_design_core::port::{DrivenPort, Port};
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+    use std::fmt;
+    use std::path::PathBuf;
+    use std::rc::Rc;
+    use tailwind_linter_core_block::scanner::tests::fixture::scanner_factory;
+    use tailwind_linter_core_class::list::ClassList;
+    use tailwind_linter_core_class::list::replacement::Replacement;
+    use tailwind_linter_core_finding::Finding;
+    use tailwind_linter_core_finding::conflict::tests::fixture::conflict_factory;
+    use tailwind_linter_core_finding::suggestion::Suggestion;
+
+    const SURPLUS_CLASS: &str = "w-[100%]";
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct PortError;
+
+    impl fmt::Display for PortError {
+        fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("the port has an error")
+        }
+    }
+
+    impl core::error::Error for PortError {}
+
+    #[derive(Clone, Debug)]
+    struct FixtureAdapter {
+        port_size: usize,
+        port_index: Rc<RefCell<usize>>,
+        documents: Rc<RefCell<BTreeMap<PathBuf, SourceDocument>>>,
+        entries: Rc<RefCell<Vec<Entry>>>,
+        questions: Rc<RefCell<Vec<Question>>>,
+        choices: Rc<RefCell<Vec<Choice>>>,
+        list_counts: Rc<RefCell<Vec<usize>>>,
+    }
+
+    impl Layer for FixtureAdapter {
+        type Layer = domain_driven_design_core::layer::InfrastructureLayer;
+    }
+
+    impl Adapter for FixtureAdapter {}
+
+    impl Port for FixtureAdapter {}
+
+    impl DrivenPort for FixtureAdapter {}
+
+    impl LinterPorts for FixtureAdapter {
+        type Dialogue = Self;
+        type LanguageServer = Self;
+        type SourceTree = Self;
+
+        fn dialogue(&self) -> &Self::Dialogue {
+            self
+        }
+
+        fn language_server(&self) -> &Self::LanguageServer {
+            self
+        }
+
+        fn source_tree(&self) -> &Self::SourceTree {
+            self
+        }
+    }
+
+    impl SourceTree for FixtureAdapter {
+        type SourceTreeError = PortError;
+
+        fn try_list_paths(&self) -> Result<Vec<SourcePath>, Self::SourceTreeError> {
+            self.try_count_port()?;
+            let documents = self.documents.borrow();
+            let source_paths = documents
+                .values()
+                .map(|source_document| source_document.source_path().clone())
+                .collect();
+            Ok(source_paths)
+        }
+
+        fn try_read_document(
+            &self,
+            source_path: &SourcePath,
+        ) -> Result<SourceDocument, Self::SourceTreeError> {
+            self.try_count_port()?;
+            Ok(self.documents.borrow()[source_path.absolute_path()].clone())
+        }
+
+        fn try_write_document(
+            &self,
+            source_document: &SourceDocument,
+        ) -> Result<(), Self::SourceTreeError> {
+            self.try_count_port()?;
+            let path = source_document.source_path().absolute_path().to_path_buf();
+            self.documents
+                .borrow_mut()
+                .insert(path, source_document.clone());
+            Ok(())
+        }
+    }
+
+    impl Dialogue for FixtureAdapter {
+        type DialogueError = PortError;
+
+        fn try_record_entry(&self, entry: &Entry) -> Result<(), Self::DialogueError> {
+            self.try_count_port()?;
+            self.entries.borrow_mut().push(entry.clone());
+            Ok(())
+        }
+
+        fn try_choose_class(&self, question: &Question) -> Result<Choice, Self::DialogueError> {
+            self.try_count_port()?;
+            self.questions.borrow_mut().push(question.clone());
+            let choice = self.choices.borrow_mut().pop();
+            Ok(choice.unwrap_or(Choice::DialogueEnd))
+        }
+    }
+
+    impl LanguageServer for FixtureAdapter {
+        type LanguageServerError = PortError;
+        type Session = Self;
+
+        fn try_open_session(&self) -> Result<Self::Session, Self::LanguageServerError> {
+            self.try_count_port()?;
+            Ok(self.clone())
+        }
+    }
+
+    impl Session for FixtureAdapter {
+        type SessionError = PortError;
+
+        fn try_inspect_class_lists(
+            &mut self,
+            class_lists: &[ClassList],
+        ) -> Result<Vec<ClassFinding>, Self::SessionError> {
+            self.try_count_port()?;
+            self.list_counts.borrow_mut().push(class_lists.len());
+            let mut class_findings = Vec::new();
+            for (list_index, class_list) in class_lists.iter().enumerate() {
+                let text = class_list.to_string();
+                if let Some(start_character) = text.find(SURPLUS_CLASS) {
+                    let end_character = start_character + SURPLUS_CLASS.len();
+                    let characters = start_character..end_character;
+                    let replacement = Replacement::from((characters, String::from("w-full")));
+                    let statement = String::from("a statement");
+                    let suggestion = Suggestion::from((statement, replacement));
+                    let finding = Finding::Suggestion { suggestion };
+                    class_findings.push(ClassFinding::from((list_index, finding)));
+                }
+                if text.contains("block flex") {
+                    for (left_class, right_class) in [("flex", "block"), ("block", "flex")] {
+                        let conflict = conflict_factory(left_class, right_class);
+                        let finding = Finding::Conflict { conflict };
+                        class_findings.push(ClassFinding::from((list_index, finding)));
+                    }
+                }
+                if text.contains("block flex grid") {
+                    for (left_class, right_class) in [("block", "grid"), ("flex", "grid")] {
+                        let conflict = conflict_factory(left_class, right_class);
+                        let finding = Finding::Conflict { conflict };
+                        class_findings.push(ClassFinding::from((list_index, finding)));
+                    }
+                }
+            }
+            let conflict = conflict_factory("a", "b");
+            let finding = Finding::Conflict { conflict };
+            class_findings.push(ClassFinding::from((class_lists.len(), finding)));
+            Ok(class_findings)
+        }
+
+        fn try_inspect_document(
+            &mut self,
+            source_document: &SourceDocument,
+        ) -> Result<Vec<DocumentFinding>, Self::SessionError> {
+            self.try_count_port()?;
+            let severity = match source_document.text().contains(SURPLUS_CLASS) {
+                true => Severity::Violation,
+                false => Severity::Remark,
+            };
+            let statement = String::from("a statement");
+            let position = Position::from((1, 1));
+            Ok(vec![DocumentFinding::from((position, severity, statement))])
+        }
+
+        fn try_fix_document(
+            &mut self,
+            source_document: &SourceDocument,
+        ) -> Result<SourceDocument, Self::SessionError> {
+            self.try_count_port()?;
+            let text = source_document.text().replace(SURPLUS_CLASS, "w-full");
+            let source_path = source_document.source_path().clone();
+            Ok(SourceDocument::from((source_path, text)))
+        }
+
+        fn try_close_session(self) -> Result<(), Self::SessionError> {
+            self.try_count_port()
+        }
+    }
+
+    impl FixtureAdapter {
+        fn try_count_port(&self) -> Result<(), PortError> {
+            let mut port_index = self.port_index.borrow_mut();
+            *port_index += 1;
+            match *port_index > self.port_size {
+                true => Err(PortError),
+                false => Ok(()),
+            }
+        }
+    }
+
+    mod helper {
+        use super::*;
+
+        pub(super) fn adapter_factory(texts: &[&str], choices: &[Choice]) -> FixtureAdapter {
+            let mut documents = BTreeMap::new();
+            for (index, text) in texts.iter().enumerate() {
+                let source_path = source_path_factory(&format!("{index}.rs"));
+                let path = source_path.absolute_path().to_path_buf();
+                let text = String::from(*text);
+                documents.insert(path, SourceDocument::from((source_path, text)));
+            }
+            let mut choices = choices.to_vec();
+            choices.reverse();
+            FixtureAdapter {
+                port_size: usize::MAX,
+                port_index: Rc::default(),
+                documents: Rc::new(RefCell::new(documents)),
+                entries: Rc::default(),
+                questions: Rc::default(),
+                choices: Rc::new(RefCell::new(choices)),
+                list_counts: Rc::default(),
+            }
+        }
+
+        pub(super) fn block_lint_factory(mode: LintMode) -> Lint {
+            let block_scanner = scanner_factory();
+            Lint::from((mode, LintScope::Blocks { block_scanner }))
+        }
+
+        pub(super) fn read_texts(fixture_adapter: &FixtureAdapter) -> Vec<String> {
+            let documents = fixture_adapter.documents.borrow();
+            documents
+                .values()
+                .map(|source_document| String::from(source_document.text()))
+                .collect()
+        }
+
+        pub(super) fn count_failures(lint: &Lint, texts: &[&str], choices: &[Choice]) -> usize {
+            (0..)
+                .take_while(|port_size| {
+                    let fixture_adapter = FixtureAdapter {
+                        port_size: *port_size,
+                        ..adapter_factory(texts, choices)
+                    };
+                    let outcome = Linter::from(fixture_adapter).dispatch_command(lint.clone());
+                    outcome.is_err()
+                })
+                .count()
+        }
+    }
+
+    #[test]
+    fn a_check_reports_every_suggestion_and_every_conflict_once() {
+        let texts = [r#"tw!["w-[100%]"]; tw!["block", "flex"]"#, r#"tw!["flex"]"#];
+        let fixture_adapter = helper::adapter_factory(&texts, &[]);
+        let linter = Linter::from(fixture_adapter.clone());
+
+        let verdict = linter
+            .dispatch_command(helper::block_lint_factory(LintMode::Check))
+            .unwrap();
+
+        let expectation = [
+            Entry::SourceHeading {
+                source_path: source_path_factory("0.rs"),
+            },
+            Entry::Suggestion {
+                line: 1,
+                statement: String::from("a statement"),
+            },
+            Entry::Conflict {
+                line: 1,
+                left_class: String::from("flex"),
+                right_class: String::from("block"),
+            },
+            Entry::CheckSummary {
+                suggestion_count: 1,
+                conflict_count: 1,
+            },
+        ];
+        assert_eq!(verdict, Verdict::Violation);
+        assert_eq!(*fixture_adapter.entries.borrow(), expectation);
+        assert_eq!(helper::read_texts(&fixture_adapter), texts);
+    }
+
+    #[test]
+    fn a_check_of_clean_blocks_is_an_acceptance() {
+        let fixture_adapter = helper::adapter_factory(&[r#"tw!["flex"]"#], &[]);
+        let linter = Linter::from(fixture_adapter.clone());
+
+        let verdict = linter
+            .dispatch_command(helper::block_lint_factory(LintMode::Check))
+            .unwrap();
+
+        let entry = Entry::CheckSummary {
+            suggestion_count: 0,
+            conflict_count: 0,
+        };
+        assert_eq!(verdict, Verdict::Acceptance);
+        assert_eq!(*fixture_adapter.entries.borrow(), [entry]);
+    }
+
+    #[test]
+    fn a_tree_without_a_block_is_an_error() {
+        let linter = Linter::from(helper::adapter_factory(&["fn main() {}"], &[]));
+
+        let outcome = linter.dispatch_command(helper::block_lint_factory(LintMode::Check));
+
+        assert_eq!(outcome, Err(LinterError::BlockAbsence));
+    }
+
+    #[test]
+    fn a_batch_joins_the_blocks_of_files_up_to_its_size() {
+        let batch_size = BlockLinter::<FixtureAdapter>::BATCH_SIZE;
+        let text = r#"tw!["flex"];"#.repeat(batch_size - 1);
+        let fixture_adapter = helper::adapter_factory(&[&text, &text], &[]);
+        let linter = Linter::from(fixture_adapter.clone());
+
+        let verdict = linter
+            .dispatch_command(helper::block_lint_factory(LintMode::Check))
+            .unwrap();
+
+        let expectation = [batch_size, batch_size - 2];
+        assert_eq!(verdict, Verdict::Acceptance);
+        assert_eq!(*fixture_adapter.list_counts.borrow(), expectation);
+    }
+
+    #[test]
+    fn a_fix_rewrites_every_block_and_counts_what_it_did() {
+        let texts = [
+            r#"tw!["w-[100%]", "flex", "flex"]"#,
+            r#"tw!["block", "flex"]"#,
+            "tw![\n    \"flex\",\n]",
+        ];
+        let fixture_adapter = helper::adapter_factory(&texts, &[]);
+        let linter = Linter::from(fixture_adapter.clone());
+
+        let verdict = linter
+            .dispatch_command(helper::block_lint_factory(LintMode::Fix))
+            .unwrap();
+
+        let entry = Entry::FixSummary {
+            fix_count: 1,
+            layout_count: 1,
+            conflict_count: 2,
+        };
+        let expectation = [
+            "tw![\n    \"w-full\",\n    \"flex\",\n]",
+            "tw![\n    \"block\",\n    \"flex\",\n]",
+            "tw![\n    \"flex\",\n]",
+        ];
+        assert_eq!(verdict, Verdict::Acceptance);
+        assert_eq!(fixture_adapter.entries.borrow().last(), Some(&entry));
+        assert_eq!(helper::read_texts(&fixture_adapter), expectation);
+    }
+
+    #[test]
+    fn a_resolution_removes_the_class_that_loses() {
+        let texts = [
+            r#"tw!["block", "flex", "w-[100%]"]"#,
+            r#"tw!["block", "flex"]"#,
+        ];
+        let choices = [Choice::LeftClass, Choice::RightClass];
+        let fixture_adapter = helper::adapter_factory(&texts, &choices);
+        let linter = Linter::from(fixture_adapter.clone());
+
+        let verdict = linter
+            .dispatch_command(helper::block_lint_factory(LintMode::Resolution))
+            .unwrap();
+
+        let entry = Entry::ResolutionSummary { class_count: 2 };
+        let expectation = [
+            "tw![\n    \"block\",\n    \"w-[100%]\",\n]",
+            "tw![\n    \"flex\",\n]",
+        ];
+        assert_eq!(verdict, Verdict::Acceptance);
+        assert_eq!(fixture_adapter.entries.borrow().last(), Some(&entry));
+        assert_eq!(helper::read_texts(&fixture_adapter), expectation);
+        let questions = fixture_adapter.questions.borrow();
+        assert_eq!(questions[0].source_path(), &source_path_factory("0.rs"));
+        assert_eq!(questions[0].line(), 1);
+        assert_eq!(questions[0].left_class(), "block");
+        assert_eq!(questions[0].right_class(), "flex");
+    }
+
+    #[test]
+    fn a_resolution_skips_a_conflict_without_both_classes() {
+        let texts = [r#"tw!["block", "flex", "grid"]"#];
+        let choices = [Choice::LeftClass, Choice::Omission];
+        let fixture_adapter = helper::adapter_factory(&texts, &choices);
+        let linter = Linter::from(fixture_adapter.clone());
+
+        let outcome = linter.dispatch_command(helper::block_lint_factory(LintMode::Resolution));
+
+        assert_eq!(outcome, Ok(Verdict::Acceptance));
+        assert_eq!(fixture_adapter.questions.borrow().len(), 2);
+    }
+
+    #[test]
+    fn the_end_of_the_dialogue_ends_the_questions_and_preserves_the_choices() {
+        let texts = [
+            r#"tw!["block", "flex"]"#,
+            r#"tw!["block", "flex", "grid"]"#,
+            r#"tw!["block", "flex"]"#,
+        ];
+        let choices = [Choice::RightClass, Choice::DialogueEnd];
+        let fixture_adapter = helper::adapter_factory(&texts, &choices);
+        let linter = Linter::from(fixture_adapter.clone());
+
+        let outcome = linter.dispatch_command(helper::block_lint_factory(LintMode::Resolution));
+
+        let expectation = ["tw![\n    \"flex\",\n]", texts[1], texts[2]];
+        assert_eq!(outcome, Ok(Verdict::Acceptance));
+        assert_eq!(fixture_adapter.questions.borrow().len(), 2);
+        assert_eq!(helper::read_texts(&fixture_adapter), expectation);
+    }
+
+    #[test]
+    fn a_check_of_documents_counts_violations_alone() {
+        let texts = ["w-[100%]", "flex"];
+        let fixture_adapter = helper::adapter_factory(&texts, &[]);
+        let linter = Linter::from(fixture_adapter.clone());
+        let empty_linter = Linter::from(helper::adapter_factory(&["flex"], &[]));
+        let lint = Lint::from((LintMode::Check, LintScope::Documents));
+
+        let verdict = linter.dispatch_command(lint.clone()).unwrap();
+
+        assert_eq!(verdict, Verdict::Violation);
+        assert_eq!(fixture_adapter.entries.borrow().len(), 2);
+        let empty_outcome = empty_linter.dispatch_command(lint);
+        assert_eq!(empty_outcome, Ok(Verdict::Acceptance));
+    }
+
+    #[test]
+    fn a_fix_of_documents_writes_what_changed() {
+        let fixture_adapter = helper::adapter_factory(&["w-[100%]", "flex"], &[]);
+        let linter = Linter::from(fixture_adapter.clone());
+        let lint = Lint::from((LintMode::Fix, LintScope::Documents));
+
+        let verdict = linter.dispatch_command(lint).unwrap();
+
+        assert_eq!(verdict, Verdict::Acceptance);
+        assert_eq!(helper::read_texts(&fixture_adapter), ["w-full", "flex"]);
+    }
+
+    #[test]
+    fn every_error_of_a_port_ends_the_lint() {
+        let texts = [r#"tw!["w-[100%]", "block", "flex"]"#];
+        let lints = [
+            helper::block_lint_factory(LintMode::Check),
+            helper::block_lint_factory(LintMode::Fix),
+            helper::block_lint_factory(LintMode::Resolution),
+            Lint::from((LintMode::Check, LintScope::Documents)),
+            Lint::from((LintMode::Fix, LintScope::Documents)),
+        ];
+
+        let failure_counts = lints
+            .map(|lint| helper::count_failures(&lint, &texts, &[Choice::LeftClass]));
+
+        assert_eq!(failure_counts, [9, 11, 10, 6, 6]);
+        assert_eq!(PortError.to_string(), "the port has an error");
+    }
+}

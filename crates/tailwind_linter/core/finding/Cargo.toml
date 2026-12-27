@@ -1,0 +1,20 @@
+[package]
+name = "tailwind_linter_core_finding"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "The findings about a class list: the suggestions and the conflicts."
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+fixture = []
+
+[dependencies]
+tailwind_linter_core_class.workspace = true
+domain_driven_design_core.workspace = true

@@ -1,0 +1,7 @@
+$schema: '../../../../.moon/cache/schemas/project.json'
+
+id: 'tailwind_linter_core_class'
+language: 'rust'
+stack: 'systems'
+layer: 'library'
+tags: ['crate', 'tailwind_linter', 'domain']

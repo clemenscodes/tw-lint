@@ -1,0 +1,16 @@
+[package]
+name = "tailwind_linter_core_class"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "The classes of Tailwind CSS and the lists they form."
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+domain_driven_design_core.workspace = true

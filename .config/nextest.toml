@@ -1,0 +1,14 @@
+[profile.default]
+default-filter = "not (package(=tailwind_linter_infrastructure_language_server_tailwind) | package(=tailwind_linter_infrastructure_setting_source_toml) | package(=tailwind_linter_infrastructure_source_tree_file_system) | package(=tailwind_linter_presentation_command_line))"
+
+[profile.debug]
+fail-fast = true
+failure-output = "immediate"
+status-level = "pass"
+slow-timeout = { period = "20s", terminate-after = 1 }
+
+[profile.release]
+fail-fast = false
+failure-output = "immediate-final"
+status-level = "all"
+slow-timeout = { period = "20s", terminate-after = 1 }

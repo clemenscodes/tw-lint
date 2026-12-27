@@ -1,0 +1,26 @@
+[package]
+name = "tailwind_linter_application"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "The use cases of the linter and the ports they need."
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+fixture = []
+
+[dependencies]
+tailwind_linter_core_block.workspace = true
+tailwind_linter_core_class.workspace = true
+tailwind_linter_core_finding.workspace = true
+domain_driven_design_core.workspace = true
+
+[dev-dependencies]
+tailwind_linter_core_block = { workspace = true, features = ["fixture"] }
+tailwind_linter_core_finding = { workspace = true, features = ["fixture"] }

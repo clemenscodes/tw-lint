@@ -1,0 +1,114 @@
+# The ubiquitous language
+
+| Word | What it means |
+|---|---|
+| Absolute Path | The path of a source from the root of the file system. |
+| Acceptance | The verdict of a lint without a violation. |
+| Batch | The blocks one request brings to the language server. |
+| Batch Block | A block of a batch and its source. |
+| Batch Size | The most blocks one request brings to the language server. |
+| Block Absence | The error of a source tree without a block. |
+| Block Count | The count of the blocks of a source tree. |
+| Block Linter | The part of the linter for the scope of blocks. |
+| Block Location | The source of a block and the offset of its start. |
+| Check | The mode that reports every finding. |
+| Check Blocks | To report the findings about every block. |
+| Check Documents | To report the findings about every document. |
+| Check Summary | The entry that ends a check. |
+| Choice | The answer to a question: a class, an omission or the end of the dialogue. |
+| Choose Class | To request the class of a conflict that remains. |
+| Choose Classes | To request a choice for every conflict of a block. |
+| Class Count | The count of the classes a resolution removes. |
+| Class Expression Absence | The error of a container expression without a class expression. |
+| Class Finding | A finding and the index of its list among the inspected lists. |
+| Close Session | To end a session. |
+| Column | The column of a position. |
+| Compose Block Scope | To return the scope of blocks for the expressions of a setting. |
+| Conflict Count | The count of the conflicts of a lint. |
+| Dialogue | The port to the person who started the linter. |
+| Dialogue End | The choice that ends the questions. |
+| Document | The module of the documents of a source tree. |
+| Document Finding | A position in a document, a severity and a statement about it. |
+| Document Linter | The part of the linter for the scope of documents. |
+| Entry | One part of the report of a lint. |
+| Fallback | The layer that fills in for absent values. |
+| Fix | The mode that writes every suggestion, and the entry for one of them. |
+| Fix Blocks | To write the suggestions into every block. |
+| Fix Count | The count of the suggestions a fix writes. |
+| Fix Document | To return a document with the edits of the language server. |
+| Fix Documents | To write the edits of the language server into every document. |
+| Fix Summary | The entry that ends a fix. |
+| Fixed Document | A document with the edits of the language server. |
+| Inspect Blocks | To bring every block of the source tree to the language server. |
+| Inspect Class Lists | To return the findings about lists of classes. |
+| Inspect Document | To return the findings about one document. |
+| Language | The name of a language, as an editor spells it. |
+| Language Pair | A language and the language the server reads it as. |
+| Language Server | The port to the server that judges classes. |
+| Last Document | Whether no document of the tree follows. |
+| Layout Count | The count of the blocks a fix changes in their layout alone. |
+| Lint | The command that inspects the classes of a source tree. |
+| Lint Blocks | To lint the blocks of a source tree in one mode. |
+| Lint Documents | To lint the documents of a source tree in one mode. |
+| Lint Mode | What a lint does with its findings. |
+| Lint Scope | What a lint inspects: blocks or documents. |
+| Linter | The service that answers a lint. |
+| Linter Ports | The ports a linter needs. |
+| List Index | The index of a list among the inspected lists. |
+| Location | The module of the locations of blocks. |
+| Location Conflict | The conflicts of a block, listed by its location. |
+| Location Replacement | The replacements of a block, listed by its location. |
+| Maybe Node Program | The program of Node.js, where a setting names one. |
+| Maybe Source Path | The source of the last heading, where there is one. |
+| Mode | The module of the modes of a lint. |
+| Node Program | The program of Node.js that starts the language server. |
+| Omission | The choice that leaves a conflict as it is. |
+| Open Session | To start a session with the language server. |
+| Parse Languages | To return the languages of language pairs. |
+| Path | The path of a file. |
+| Position | A line and a column of a document, both counted from one. |
+| Question | A conflict and its source, for which a person chooses a class. |
+| Read Document | To return the document at a path. |
+| Read Setting Layer | To return the layer of a source of settings. |
+| Record Entry | To add an entry to the report. |
+| Record Finding | To add a finding about a block to the result of a lint. |
+| Record Heading | To add the heading of a source where a new source starts. |
+| Relative Path | The path of a source from the root of its tree. |
+| Remark | The severity of a finding that ends no check with a failure. |
+| Resolution | The mode that settles conflicts, and the classes the choices of a person remove. |
+| Resolution Summary | The entry that ends a resolution. |
+| Resolve Conflict | To return a resolution with the choice for a conflict. |
+| Resolve Conflicts | To request the choices of a person and write them. |
+| Rewrite Document | To write the rewrites of a document. |
+| Rewrite Fixed Blocks | To write the replacements and the layout of every block. |
+| Rewritten Document | A document with the rewrites of its blocks. |
+| Root | The directory of a source tree. |
+| Scope | The module of the scopes of a lint. |
+| Select Texts | To return the texts, or the fallback where there are none. |
+| Server Language | The language the server reads a document as. |
+| Server Program | The program of the language server. |
+| Session | The port to one conversation with the language server. |
+| Setting | The values a lint needs, complete and valid. |
+| Setting Layer | The values one source of settings names. |
+| Setting Source | The port to a source of settings. |
+| Settles Conflict | Whether a class of a conflict is already a surplus class. |
+| Severity | Whether a finding is a violation or a remark. |
+| Sorted Conflict | A conflict whose left class is the lesser one. |
+| Source | The module of the sources of settings. |
+| Source Document | A source path and the text of its file. |
+| Source Heading | The entry that opens the entries of one source. |
+| Source Path | The absolute and the relative path of one source. |
+| Source Pattern | A glob for the files of a source tree. |
+| Source Pattern Absence | The error of a setting without a source pattern. |
+| Source Tree | The port to the files the patterns of a setting match. |
+| Style Sheet | The file Tailwind CSS starts from. |
+| Style Sheet Absence | The error of a setting without a style sheet. |
+| Suggestion Count | The count of the suggestions of a check. |
+| Tailwind Linter Application | The crate tailwind_linter_application, the use cases of the linter and the ports they need. |
+| Verdict | The outcome of a lint: an acceptance or a violation. |
+| Violation | The verdict and the severity that end a check with a failure. |
+| Violation Count | The count of the violations of a check. |
+| Wrap Dialogue Error | To return the error of the linter for an error of the dialogue. |
+| Wrap Language Server Error | To return the error of the linter for an error of the language server. |
+| Wrap Source Tree Error | To return the error of the linter for an error of the source tree. |
+| Write Document | To write a document to its path. |

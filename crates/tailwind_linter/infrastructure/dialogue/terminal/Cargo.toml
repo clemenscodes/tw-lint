@@ -1,0 +1,20 @@
+[package]
+name = "tailwind_linter_infrastructure_dialogue_terminal"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "The dialogue with a person over a terminal."
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+tailwind_linter_application.workspace = true
+domain_driven_design_core.workspace = true
+
+[dev-dependencies]
+tailwind_linter_application = { workspace = true, features = ["fixture"] }

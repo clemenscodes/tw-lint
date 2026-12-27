@@ -1,0 +1,23 @@
+[package]
+name = "tailwind_linter_infrastructure_language_server_tailwind"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "The language server of Tailwind CSS as a process."
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+tailwind_linter_application.workspace = true
+tailwind_linter_core_class.workspace = true
+tailwind_linter_core_finding.workspace = true
+domain_driven_design_core.workspace = true
+lsp-server.workspace = true
+lsp-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true

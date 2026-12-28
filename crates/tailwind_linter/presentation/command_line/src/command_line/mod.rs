@@ -4,8 +4,8 @@ use crate::adapters::Adapters;
 use crate::arguments::Arguments;
 use crate::command_line::error::CommandLineError;
 use crate::environment::Environment;
-use domain_driven_design_core::command::SynchronousCommandHandler;
-use domain_driven_design_core::layer::{Layer, PresentationLayer};
+use domain_driven_design_application::command::SynchronousCommandHandler;
+use domain_driven_design_application::layer::{Layer, PresentationLayer};
 use std::io::{BufRead, Write};
 use std::process::ExitCode;
 use tailwind_linter_application::linter::Linter;
@@ -261,6 +261,21 @@ mod tests {
         let expectation = "Error: no class blocks matched --class-container";
         assert_eq!(reaction.exit_code, ExitCode::FAILURE);
         assert!(reaction.error_output.starts_with(expectation));
+    }
+
+    #[test]
+    fn an_invalid_expression_is_an_error() {
+        let temp_dir = helper::source_tree_factory("fn main() {}");
+        let argument_list = [["(", "x"], ["x", "("]]
+            .map(|[container, class]| ["--class-container", container, "--class-regex", class]);
+
+        let texts = argument_list
+            .map(|arguments| helper::lint_source(&temp_dir, &arguments, "").error_output);
+
+        let expectation = "Error: invalid --class-container regex: regex parse error";
+        assert!(texts[0].starts_with(expectation));
+        let expectation = "Error: invalid --class-regex: regex parse error";
+        assert!(texts[1].starts_with(expectation));
     }
 
     #[test]

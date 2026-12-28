@@ -3,9 +3,9 @@ pub mod scope;
 
 use crate::lint::mode::LintMode;
 use crate::lint::scope::LintScope;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Lint {
     mode: LintMode,
     scope: LintScope,

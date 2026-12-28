@@ -8,7 +8,7 @@ use crate::linter::error::{LinterError, LinterPortsError};
 use crate::linter::ports::LinterPorts;
 use crate::linter::verdict::Verdict;
 use crate::source_tree::SourceTree;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct DocumentLinter<'ports, LinterPortsType> {

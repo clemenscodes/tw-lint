@@ -1,4 +1,4 @@
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

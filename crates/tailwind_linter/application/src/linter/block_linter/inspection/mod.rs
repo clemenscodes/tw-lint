@@ -6,11 +6,11 @@ use crate::language_server::session::Session;
 use crate::language_server::session::class_finding::ClassFinding;
 use crate::linter::error::{LinterError, LinterPortsError};
 use crate::linter::ports::LinterPorts;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use crate::record::class_list::ClassListRecord;
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::mem;
-use tailwind_linter_core_class::list::ClassList;
 
 type PortsRevision<LinterPortsType> = <<LinterPortsType as LinterPorts>::FindingCache as FindingCache>::Revision;
 
@@ -60,12 +60,12 @@ impl<LinterPortsType: LinterPorts> Inspection<'_, LinterPortsType> {
 
     pub(crate) fn try_inspect_class_lists(
         &mut self,
-        class_lists: &[ClassList],
+        class_lists: &[ClassListRecord],
     ) -> Result<Vec<ClassFinding>, LinterPortsError<LinterPortsType>> {
         let findings = mem::take(&mut self.next_findings)
             | self.last_findings.select_lists(class_lists);
         let mut distinct_class_lists = BTreeSet::new();
-        let new_lists: Vec<ClassList> = class_lists
+        let new_lists: Vec<ClassListRecord> = class_lists
             .iter()
             .filter(|class_list| !findings.list_findings().contains_key(class_list))
             .filter(|class_list| distinct_class_lists.insert(*class_list))
@@ -78,7 +78,7 @@ impl<LinterPortsType: LinterPorts> Inspection<'_, LinterPortsType> {
 
     fn try_inspect_new_lists(
         &mut self,
-        new_lists: Vec<ClassList>,
+        new_lists: Vec<ClassListRecord>,
     ) -> Result<FindingIndex, LinterPortsError<LinterPortsType>> {
         if new_lists.is_empty() {
             return Ok(FindingIndex::default());

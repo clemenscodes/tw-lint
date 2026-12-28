@@ -6,9 +6,9 @@ use crate::error::LanguageServerError;
 use crate::server_process::ServerProcess;
 use crate::session::server_session::class_document::ClassDocument;
 use crate::session::server_session::document_text::DocumentText;
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
 use lsp_types::{CodeActionOrCommand, Diagnostic, DiagnosticSeverity, TextEdit};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -21,8 +21,8 @@ use tailwind_linter_application::language_server::document_finding::position::Po
 use tailwind_linter_application::language_server::document_finding::severity::Severity;
 use tailwind_linter_application::language_server::session::Session as SessionPort;
 use tailwind_linter_application::language_server::session::class_finding::ClassFinding;
+use tailwind_linter_application::record::class_list::ClassListRecord;
 use tailwind_linter_application::source_tree::document::SourceDocument;
-use tailwind_linter_core_class::list::ClassList;
 use url::Url;
 
 #[derive(Debug)]
@@ -241,7 +241,7 @@ impl SessionPort for ServerSession {
 
     fn try_inspect_class_lists(
         &mut self,
-        class_lists: &[ClassList],
+        class_lists: &[ClassListRecord],
     ) -> Result<Vec<ClassFinding>, Self::SessionError> {
         let url = self.compose_class_document_url();
         self.class_document_version += 1;
@@ -294,6 +294,7 @@ mod tests {
     use crate::connection::tests::helper::{cursor_factory, read_messages};
     use std::io::{self, PipeWriter};
     use std::path::PathBuf;
+    use tailwind_linter_application::record::class_list::tests::fixture::class_list_record_factory;
     use tailwind_linter_application::source_tree::path::SourcePath;
 
     mod fixture {
@@ -384,7 +385,7 @@ mod tests {
             fixture::publication_factory("__twlint_synthetic.html", 1),
             fixture::publication_factory("__twlint_synthetic.html", 2),
         ];
-        let class_lists = [ClassList::from("block flex")];
+        let class_lists = [class_list_record_factory("block flex")];
         let map_session = |session: &mut ServerSession| {
             session
                 .try_inspect_class_lists(&class_lists)

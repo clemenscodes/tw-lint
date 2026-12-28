@@ -14,11 +14,12 @@ path = "src/lib.rs"
 
 [dependencies]
 tailwind_linter_application.workspace = true
-tailwind_linter_core_class.workspace = true
-tailwind_linter_core_finding.workspace = true
-domain_driven_design_core.workspace = true
+domain_driven_design_application.workspace = true
 lsp-server.workspace = true
 lsp-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 url.workspace = true
+
+[dev-dependencies]
+tailwind_linter_application = { workspace = true, features = ["fixture"] }

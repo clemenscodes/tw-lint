@@ -5,7 +5,7 @@ pub mod question;
 use crate::dialogue::choice::Choice;
 use crate::dialogue::entry::Entry;
 use crate::dialogue::question::Question;
-use domain_driven_design_core::port::DrivenPort;
+use domain_driven_design_application::port::DrivenPort;
 use std::error::Error;
 
 pub trait Dialogue: DrivenPort {

@@ -1,4 +1,4 @@
-use domain_driven_design_core::layer::{Layer, PresentationLayer};
+use domain_driven_design_application::layer::{Layer, PresentationLayer};
 use std::env;
 use std::path::PathBuf;
 use tailwind_linter_application::setting::layer::SettingLayer;

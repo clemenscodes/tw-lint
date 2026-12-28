@@ -1,5 +1,5 @@
 use crate::error::FindingCacheError;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};

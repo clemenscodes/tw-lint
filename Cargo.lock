@@ -196,9 +196,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "domain_driven_design_core"
-version = "0.4.0"
-source = "git+https://github.com/clemenscodes/ddd#41c0aa2c884363eff33aede405b8322a3dd67767"
+name = "domain_driven_design_application"
+version = "0.5.0"
+source = "git+https://github.com/clemenscodes/ddd#1a4b6417288a24ff3619f5c4e35027a26b27c392"
 
 [[package]]
 name = "equivalent"
@@ -671,7 +671,7 @@ dependencies = [
 name = "tailwind_linter_application"
 version = "0.0.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "tailwind_linter_core_block",
  "tailwind_linter_core_class",
  "tailwind_linter_core_finding",
@@ -681,8 +681,7 @@ dependencies = [
 name = "tailwind_linter_core_block"
 version = "0.0.0"
 dependencies = [
- "domain_driven_design_core",
- "regex",
+ "domain_driven_design_application",
  "tailwind_linter_core_class",
 ]
 
@@ -690,14 +689,14 @@ dependencies = [
 name = "tailwind_linter_core_class"
 version = "0.0.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
 ]
 
 [[package]]
 name = "tailwind_linter_core_finding"
 version = "0.0.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "tailwind_linter_core_class",
 ]
 
@@ -705,7 +704,16 @@ dependencies = [
 name = "tailwind_linter_infrastructure_dialogue_terminal"
 version = "0.0.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
+ "tailwind_linter_application",
+]
+
+[[package]]
+name = "tailwind_linter_infrastructure_expression_compiler_regex"
+version = "0.0.0"
+dependencies = [
+ "domain_driven_design_application",
+ "regex",
  "tailwind_linter_application",
 ]
 
@@ -713,13 +721,11 @@ dependencies = [
 name = "tailwind_linter_infrastructure_finding_cache_file_system"
 version = "0.0.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "serde",
  "serde_json",
  "sha2",
  "tailwind_linter_application",
- "tailwind_linter_core_class",
- "tailwind_linter_core_finding",
  "tempfile",
 ]
 
@@ -727,14 +733,12 @@ dependencies = [
 name = "tailwind_linter_infrastructure_language_server_tailwind"
 version = "0.0.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "lsp-server",
  "lsp-types",
  "serde",
  "serde_json",
  "tailwind_linter_application",
- "tailwind_linter_core_class",
- "tailwind_linter_core_finding",
  "url",
 ]
 
@@ -742,7 +746,7 @@ dependencies = [
 name = "tailwind_linter_infrastructure_setting_source_toml"
 version = "0.0.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "serde",
  "tailwind_linter_application",
  "tempfile",
@@ -753,7 +757,7 @@ dependencies = [
 name = "tailwind_linter_infrastructure_source_tree_file_system"
 version = "0.0.0"
 dependencies = [
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "glob",
  "tailwind_linter_application",
  "tempfile",
@@ -764,9 +768,10 @@ name = "tailwind_linter_presentation_command_line"
 version = "0.0.0"
 dependencies = [
  "clap",
- "domain_driven_design_core",
+ "domain_driven_design_application",
  "tailwind_linter_application",
  "tailwind_linter_infrastructure_dialogue_terminal",
+ "tailwind_linter_infrastructure_expression_compiler_regex",
  "tailwind_linter_infrastructure_finding_cache_file_system",
  "tailwind_linter_infrastructure_language_server_tailwind",
  "tailwind_linter_infrastructure_setting_source_toml",

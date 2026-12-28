@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "The class blocks of a source text, their scanner and their rewrites."
+description = "The class blocks of a source text and their rewrites."
 
 [lints]
 workspace = true
@@ -12,10 +12,6 @@ workspace = true
 [lib]
 path = "src/lib.rs"
 
-[features]
-fixture = []
-
 [dependencies]
 tailwind_linter_core_class.workspace = true
-domain_driven_design_core.workspace = true
-regex.workspace = true
+domain_driven_design_application.workspace = true

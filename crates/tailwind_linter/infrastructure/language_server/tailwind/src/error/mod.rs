@@ -1,4 +1,4 @@
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
 use lsp_server::ResponseError;
 use std::fmt;
 use std::io;

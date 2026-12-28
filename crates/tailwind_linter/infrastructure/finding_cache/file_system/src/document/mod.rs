@@ -1,17 +1,16 @@
-mod record;
+mod entry;
 
-use crate::document::record::FindingRecord;
+use crate::document::entry::FindingEntry;
 use crate::revision::Revision;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
 use serde::{Deserialize, Serialize};
 use tailwind_linter_application::finding_cache::index::FindingIndex;
-use tailwind_linter_core_class::Class;
-use tailwind_linter_core_finding::Finding;
+use tailwind_linter_application::record::finding::FindingRecord;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub(crate) struct CacheDocument {
     revision: String,
-    list_findings: Vec<(Vec<String>, Vec<FindingRecord>)>,
+    list_findings: Vec<(Vec<String>, Vec<FindingEntry>)>,
 }
 
 impl Layer for CacheDocument {
@@ -24,9 +23,8 @@ impl From<(&Revision, &FindingIndex)> for CacheDocument {
             .list_findings()
             .iter()
             .map(|(class_list, findings)| {
-                let class_texts = class_list.classes().iter().map(Class::to_string);
-                let finding_records = findings.iter().map(FindingRecord::from);
-                (class_texts.collect(), finding_records.collect())
+                let finding_entries = findings.iter().cloned().map(FindingEntry::from);
+                (class_list.class_texts().to_vec(), finding_entries.collect())
             })
             .collect();
         Self {
@@ -43,9 +41,12 @@ impl CacheDocument {
         }
         self.list_findings
             .into_iter()
-            .map(|(class_texts, finding_records)| {
-                let class_list = class_texts.into_iter().map(Class::from).collect();
-                let findings = finding_records.into_iter().map(Finding::from).collect();
+            .map(|(class_texts, finding_entries)| {
+                let class_list = class_texts.into_iter().collect();
+                let findings = finding_entries
+                    .into_iter()
+                    .map(FindingRecord::from)
+                    .collect();
                 (class_list, findings)
             })
             .collect()

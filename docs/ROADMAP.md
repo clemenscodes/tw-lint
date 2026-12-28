@@ -33,5 +33,5 @@ The family `crates/tailwind_linter` is the product.
 |---|---|
 | `core` | the class, the finding and the block |
 | `application` | the linter, the setting and the ports |
-| `infrastructure` | the adapters for the terminal, the finding cache, the language server, the TOML file and the file system |
+| `infrastructure` | the adapters for the terminal, the regular expressions, the finding cache, the language server, the TOML file and the file system |
 | `presentation` | the program `tw-lint` |

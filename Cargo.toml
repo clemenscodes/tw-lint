@@ -6,6 +6,7 @@ members = [
   "crates/tailwind_linter/core/class",
   "crates/tailwind_linter/core/finding",
   "crates/tailwind_linter/infrastructure/dialogue/terminal",
+  "crates/tailwind_linter/infrastructure/expression_compiler/regex",
   "crates/tailwind_linter/infrastructure/finding_cache/file_system",
   "crates/tailwind_linter/infrastructure/language_server/tailwind",
   "crates/tailwind_linter/infrastructure/setting_source/toml",
@@ -28,12 +29,13 @@ unsafe_code = "forbid"
 name = "tailwind_linter"
 
 [workspace.dependencies]
-domain_driven_design_core = { git = "https://github.com/clemenscodes/ddd" }
+domain_driven_design_application = { git = "https://github.com/clemenscodes/ddd" }
 tailwind_linter_application = { path = "crates/tailwind_linter/application" }
 tailwind_linter_core_block = { path = "crates/tailwind_linter/core/block" }
 tailwind_linter_core_class = { path = "crates/tailwind_linter/core/class" }
 tailwind_linter_core_finding = { path = "crates/tailwind_linter/core/finding" }
 tailwind_linter_infrastructure_dialogue_terminal = { path = "crates/tailwind_linter/infrastructure/dialogue/terminal" }
+tailwind_linter_infrastructure_expression_compiler_regex = { path = "crates/tailwind_linter/infrastructure/expression_compiler/regex" }
 tailwind_linter_infrastructure_finding_cache_file_system = { path = "crates/tailwind_linter/infrastructure/finding_cache/file_system" }
 tailwind_linter_infrastructure_language_server_tailwind = { path = "crates/tailwind_linter/infrastructure/language_server/tailwind" }
 tailwind_linter_infrastructure_setting_source_toml = { path = "crates/tailwind_linter/infrastructure/setting_source/toml" }

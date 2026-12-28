@@ -12,9 +12,9 @@ use crate::configuration::ServerConfiguration;
 use crate::connection::Connection;
 use crate::server_process::ServerProcess;
 use crate::session::server_session::ServerSession;
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
 use std::fs;
 use std::io::{BufReader, BufWriter};
 use std::process::Stdio;
@@ -121,12 +121,13 @@ mod tests {
     use std::path::{Path, PathBuf};
     use tailwind_linter_application::language_server::session::Session as SessionPort;
     use tailwind_linter_application::language_server::session::class_finding::ClassFinding;
+    use tailwind_linter_application::record::class_list::ClassListRecord;
+    use tailwind_linter_application::record::class_list::tests::fixture::class_list_record_factory;
+    use tailwind_linter_application::record::finding::FindingRecord;
     use tailwind_linter_application::setting::Setting;
     use tailwind_linter_application::setting::layer::SettingLayer;
     use tailwind_linter_application::source_tree::document::SourceDocument;
     use tailwind_linter_application::source_tree::path::SourcePath;
-    use tailwind_linter_core_class::list::ClassList;
-    use tailwind_linter_core_finding::Finding;
 
     mod helper {
         use super::*;
@@ -155,13 +156,15 @@ mod tests {
         let server_program = PathBuf::from(env::var_os("TW_LINT_SERVER").unwrap());
         let language_server = helper::language_server_factory(&root, &server_program);
         let mut session = language_server.try_open_session().unwrap();
-        let class_lists = [ClassList::from("w-[100%] block flex")];
+        let class_lists = [class_list_record_factory("w-[100%] block flex")];
 
         let class_findings = session.try_inspect_class_lists(&class_lists).unwrap();
 
         let suggestion_count = class_findings
             .iter()
-            .filter(|class_finding| matches!(class_finding.finding(), Finding::Suggestion { .. }))
+            .filter(|class_finding| {
+                matches!(class_finding.finding(), FindingRecord::Suggestion { .. })
+            })
             .count();
         assert_eq!(suggestion_count, 1);
         assert_eq!(class_findings.len(), 3);
@@ -174,13 +177,13 @@ mod tests {
         let server_program = PathBuf::from(env::var_os("TW_LINT_SERVER").unwrap());
         let language_server = helper::language_server_factory(&root, &server_program);
         let mut session = language_server.try_open_session().unwrap();
-        let mut class_lists: Vec<ClassList> = (0..500)
-            .map(|list_index| ClassList::from(format!("order-{list_index}").as_str()))
+        let mut class_lists: Vec<ClassListRecord> = (0..500)
+            .map(|list_index| class_list_record_factory(format!("order-{list_index}").as_str()))
             .collect();
         for list_index in [0, 499, 250, 499] {
-            class_lists.insert(list_index, ClassList::from("w-[100%] flex"));
+            class_lists.insert(list_index, class_list_record_factory("w-[100%] flex"));
         }
-        class_lists.push(ClassList::from("h-[100%] flex"));
+        class_lists.push(class_list_record_factory("h-[100%] flex"));
 
         let class_findings = session.try_inspect_class_lists(&class_lists).unwrap();
 
@@ -210,8 +213,8 @@ mod tests {
         let first_session = language_server.try_start_session().unwrap();
         let language_server = helper::language_server_factory(&root, Path::new("/absent/server"));
         let mut session = Session::from((language_server, first_session));
-        let class_lists: Vec<ClassList> = (0..500)
-            .map(|list_index| ClassList::from(format!("order-{list_index}").as_str()))
+        let class_lists: Vec<ClassListRecord> = (0..500)
+            .map(|list_index| class_list_record_factory(format!("order-{list_index}").as_str()))
             .collect();
 
         let outcome = session.try_inspect_class_lists(&class_lists);
@@ -227,7 +230,7 @@ mod tests {
         let language_server = helper::language_server_factory(&root, &server_program);
         let mut session = language_server.try_open_session().unwrap();
 
-        let outcome = session.try_inspect_class_lists(&[ClassList::from("flex")]);
+        let outcome = session.try_inspect_class_lists(&[class_list_record_factory("flex")]);
 
         let text = outcome.unwrap_err().to_string();
         assert!(text.starts_with("loading the Tailwind project: "));

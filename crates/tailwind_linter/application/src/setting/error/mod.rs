@@ -1,14 +1,12 @@
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 use std::fmt;
-use tailwind_linter_core_block::scanner::BlockScannerError;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum SettingError {
     StyleSheetAbsence,
     SourcePatternAbsence,
     LanguagePair { language_pair: String },
     ClassExpressionAbsence,
-    BlockScanner { error: BlockScannerError },
 }
 
 impl Layer for SettingError {
@@ -29,7 +27,6 @@ impl fmt::Display for SettingError {
             Self::ClassExpressionAbsence => {
                 formatter.write_str("--class-container requires a --class-regex to scan within it")
             }
-            Self::BlockScanner { error } => error.fmt(formatter),
         }
     }
 }

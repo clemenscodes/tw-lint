@@ -1,7 +1,9 @@
 pub mod dialogue;
+pub mod expression_compiler;
 pub mod finding_cache;
 pub mod language_server;
 pub mod lint;
 pub mod linter;
+pub mod record;
 pub mod setting;
 pub mod source_tree;

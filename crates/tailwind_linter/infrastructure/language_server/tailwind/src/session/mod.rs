@@ -3,9 +3,9 @@ pub(crate) mod server_session;
 use crate::LanguageServer;
 use crate::error::LanguageServerError;
 use crate::session::server_session::ServerSession;
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
 use std::collections::BTreeMap;
 use std::num::NonZero;
 use std::sync::mpsc;
@@ -13,8 +13,8 @@ use std::thread;
 use tailwind_linter_application::language_server::document_finding::DocumentFinding;
 use tailwind_linter_application::language_server::session::Session as SessionPort;
 use tailwind_linter_application::language_server::session::class_finding::ClassFinding;
+use tailwind_linter_application::record::class_list::ClassListRecord;
 use tailwind_linter_application::source_tree::document::SourceDocument;
-use tailwind_linter_core_class::list::ClassList;
 
 #[derive(Debug)]
 pub struct Session {
@@ -54,19 +54,19 @@ impl Session {
             .clamp(1, Self::SERVER_LIMIT.min(processor_count))
     }
 
-    fn group_list_indices(class_lists: &[ClassList]) -> Vec<(&ClassList, Vec<usize>)> {
-        let mut index_map: BTreeMap<&ClassList, Vec<usize>> = BTreeMap::new();
+    fn group_list_indices(class_lists: &[ClassListRecord]) -> Vec<(&ClassListRecord, Vec<usize>)> {
+        let mut index_map: BTreeMap<&ClassListRecord, Vec<usize>> = BTreeMap::new();
         for (list_index, class_list) in class_lists.iter().enumerate() {
             index_map.entry(class_list).or_default().push(list_index);
         }
-        let mut index_groups: Vec<(&ClassList, Vec<usize>)> = index_map.into_iter().collect();
+        let mut index_groups: Vec<(&ClassListRecord, Vec<usize>)> = index_map.into_iter().collect();
         index_groups.sort_by_key(|(_, list_indices)| list_indices.first().copied());
         index_groups
     }
 
     fn try_inspect_distinct_lists(
         &mut self,
-        class_lists: &[ClassList],
+        class_lists: &[ClassListRecord],
     ) -> Result<Vec<ClassFinding>, LanguageServerError> {
         let server_count = Self::count_servers(class_lists.len());
         let part_size = class_lists.len().div_ceil(server_count);
@@ -109,10 +109,10 @@ impl SessionPort for Session {
 
     fn try_inspect_class_lists(
         &mut self,
-        class_lists: &[ClassList],
+        class_lists: &[ClassListRecord],
     ) -> Result<Vec<ClassFinding>, Self::SessionError> {
         let index_groups = Self::group_list_indices(class_lists);
-        let distinct_lists: Vec<ClassList> = index_groups
+        let distinct_lists: Vec<ClassListRecord> = index_groups
             .iter()
             .map(|(class_list, _)| (*class_list).clone())
             .collect();

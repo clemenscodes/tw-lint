@@ -1,7 +1,7 @@
 pub mod index;
 
 use crate::finding_cache::index::FindingIndex;
-use domain_driven_design_core::port::DrivenPort;
+use domain_driven_design_application::port::DrivenPort;
 use std::error::Error;
 
 pub trait FindingCache: DrivenPort {

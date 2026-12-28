@@ -1,5 +1,5 @@
-use domain_driven_design_core::layer::{DomainLayer, Layer};
-use domain_driven_design_core::value_object::ValueObject;
+use domain_driven_design_application::layer::{DomainLayer, Layer};
+use domain_driven_design_application::value_object::ValueObject;
 use tailwind_linter_core_class::Class;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -42,13 +42,15 @@ impl From<(Class, Class)> for Conflict {
     }
 }
 
-#[cfg(any(test, feature = "fixture"))]
-pub mod tests {
-    pub mod fixture {
-        use crate::conflict::Conflict;
-        use tailwind_linter_core_class::Class;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloc::string::{String, ToString};
 
-        pub fn conflict_factory(left_class: &str, right_class: &str) -> Conflict {
+    mod helper {
+        use super::*;
+
+        pub(super) fn conflict_factory(left_class: &str, right_class: &str) -> Conflict {
             let left_class = Class::from(String::from(left_class));
             let right_class = Class::from(String::from(right_class));
             Conflict::from((left_class, right_class))
@@ -57,8 +59,8 @@ pub mod tests {
 
     #[test]
     fn both_directions_of_a_conflict_sort_to_the_same_conflict() {
-        let conflict = fixture::conflict_factory("block", "flex");
-        let reverse_conflict = fixture::conflict_factory("flex", "block");
+        let conflict = helper::conflict_factory("block", "flex");
+        let reverse_conflict = helper::conflict_factory("flex", "block");
 
         let next_conflict = reverse_conflict.sort_classes();
 

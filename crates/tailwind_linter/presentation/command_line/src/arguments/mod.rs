@@ -1,5 +1,5 @@
 use clap::Parser;
-use domain_driven_design_core::layer::{Layer, PresentationLayer};
+use domain_driven_design_application::layer::{Layer, PresentationLayer};
 use std::path::PathBuf;
 use tailwind_linter_application::lint::Lint;
 use tailwind_linter_application::lint::mode::LintMode;

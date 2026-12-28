@@ -1,5 +1,5 @@
 use crate::dialogue::choice::Choice;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 use std::collections::BTreeSet;
 use tailwind_linter_core_class::Class;
 use tailwind_linter_core_finding::conflict::Conflict;

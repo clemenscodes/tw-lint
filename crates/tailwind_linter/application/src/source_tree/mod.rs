@@ -3,7 +3,7 @@ pub mod path;
 
 use crate::source_tree::document::SourceDocument;
 use crate::source_tree::path::SourcePath;
-use domain_driven_design_core::port::DrivenPort;
+use domain_driven_design_application::port::DrivenPort;
 use std::error::Error;
 
 pub trait SourceTree: DrivenPort {

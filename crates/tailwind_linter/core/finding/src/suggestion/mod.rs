@@ -1,5 +1,6 @@
-use domain_driven_design_core::layer::{DomainLayer, Layer};
-use domain_driven_design_core::value_object::ValueObject;
+use alloc::string::String;
+use domain_driven_design_application::layer::{DomainLayer, Layer};
+use domain_driven_design_application::value_object::ValueObject;
 use tailwind_linter_core_class::list::replacement::Replacement;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -33,30 +34,18 @@ impl From<(String, Replacement)> for Suggestion {
     }
 }
 
-#[cfg(any(test, feature = "fixture"))]
-pub mod tests {
-    #[cfg(test)]
+#[cfg(test)]
+mod tests {
     use super::*;
-
-    pub mod fixture {
-        use crate::suggestion::Suggestion;
-        use tailwind_linter_core_class::list::replacement::Replacement;
-
-        pub fn suggestion_factory() -> Suggestion {
-            let replacement = Replacement::from((0..8, String::from("w-full")));
-            let statement = String::from("The class `w-[100%]` can be written as `w-full`");
-            Suggestion::from((statement, replacement))
-        }
-    }
 
     #[test]
     fn a_suggestion_yields_its_statement_and_its_replacement() {
+        let statement = "The class `w-[100%]` can be written as `w-full`";
         let replacement = Replacement::from((0..8, String::from("w-full")));
 
-        let suggestion = fixture::suggestion_factory();
+        let suggestion = Suggestion::from((String::from(statement), replacement.clone()));
 
-        let expectation = "The class `w-[100%]` can be written as `w-full`";
-        assert_eq!(suggestion.statement(), expectation);
+        assert_eq!(suggestion.statement(), statement);
         assert_eq!(suggestion.replacement(), &replacement);
     }
 }

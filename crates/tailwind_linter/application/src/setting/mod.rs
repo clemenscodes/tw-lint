@@ -6,14 +6,13 @@ mod error;
 pub use error::SettingError;
 
 use crate::lint::scope::LintScope;
+use crate::lint::scope::pattern::BlockPattern;
 use crate::setting::layer::SettingLayer;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use tailwind_linter_core_block::pattern::BlockPattern;
-use tailwind_linter_core_block::scanner::BlockScanner;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Setting {
     root: PathBuf,
     style_sheet: PathBuf,
@@ -88,9 +87,7 @@ impl Setting {
             .next()
             .ok_or(SettingError::ClassExpressionAbsence)?;
         let block_pattern = BlockPattern::from((container_expression, class_expression));
-        BlockScanner::try_from(block_pattern)
-            .map(|block_scanner| LintScope::Blocks { block_scanner })
-            .map_err(|error| SettingError::BlockScanner { error })
+        Ok(LintScope::Blocks { block_pattern })
     }
 }
 
@@ -232,10 +229,6 @@ mod tests {
             SettingLayer {
                 container_expression: Some(String::from("x")),
                 class_expressions: Vec::new(),
-                ..setting_layer.clone()
-            },
-            SettingLayer {
-                container_expression: Some(String::from("(")),
                 ..setting_layer
             },
         ];
@@ -249,6 +242,5 @@ mod tests {
         assert_eq!(texts[2], "--include-lang must be id=served, got `rust`");
         let expectation = "--class-container requires a --class-regex to scan within it";
         assert_eq!(texts[3], expectation);
-        assert!(texts[4].starts_with("invalid --class-container regex"));
     }
 }

@@ -6,9 +6,9 @@ pub use error::DialogueError;
 
 use crate::palette::Palette;
 use crate::palette::style::Style;
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
 use std::cell::RefCell;
 use std::error::Error;
 use std::io::{BufRead, Write};

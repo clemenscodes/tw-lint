@@ -2,28 +2,30 @@ mod batch_block;
 mod inspection;
 mod location;
 mod resolution;
+pub(crate) mod scanner;
 
 use crate::dialogue::Dialogue;
 use crate::dialogue::choice::Choice;
 use crate::dialogue::entry::Entry;
 use crate::dialogue::question::Question;
 use crate::lint::mode::LintMode;
+use crate::lint::scope::pattern::BlockPattern;
 use crate::linter::block_linter::batch_block::BatchBlock;
 use crate::linter::block_linter::inspection::Inspection;
 use crate::linter::block_linter::location::BlockLocation;
 use crate::linter::block_linter::resolution::Resolution;
+use crate::linter::block_linter::scanner::{BlockScanner, PortsExpression};
 use crate::linter::error::{LinterError, LinterPortsError};
 use crate::linter::ports::LinterPorts;
 use crate::linter::verdict::Verdict;
+use crate::record::class_list::ClassListRecord;
 use crate::source_tree::SourceTree;
 use crate::source_tree::document::SourceDocument;
 use crate::source_tree::path::SourcePath;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 use std::collections::{BTreeMap, BTreeSet};
 use tailwind_linter_core_block::Block;
 use tailwind_linter_core_block::rewrite::BlockRewrite;
-use tailwind_linter_core_block::scanner::BlockScanner;
-use tailwind_linter_core_class::list::ClassList;
 use tailwind_linter_core_class::list::replacement::Replacement;
 use tailwind_linter_core_finding::Finding;
 use tailwind_linter_core_finding::conflict::Conflict;
@@ -32,28 +34,31 @@ type LocationConflicts = BTreeMap<BlockLocation, Vec<Conflict>>;
 
 type LocationReplacements = BTreeMap<BlockLocation, Vec<Replacement>>;
 
-#[derive(Clone, Debug)]
-pub(crate) struct BlockLinter<'lint, LinterPortsType> {
+pub(crate) struct BlockLinter<'lint, LinterPortsType: LinterPorts> {
     linter_ports: &'lint LinterPortsType,
-    block_scanner: &'lint BlockScanner,
+    block_scanner: BlockScanner<PortsExpression<LinterPortsType>>,
 }
 
-impl<LinterPortsType> Layer for BlockLinter<'_, LinterPortsType> {
+impl<LinterPortsType: LinterPorts> Layer for BlockLinter<'_, LinterPortsType> {
     type Layer = ApplicationLayer;
 }
 
-impl<'lint, LinterPortsType> From<(&'lint LinterPortsType, &'lint BlockScanner)>
+impl<'lint, LinterPortsType: LinterPorts> TryFrom<(&'lint LinterPortsType, &BlockPattern)>
     for BlockLinter<'lint, LinterPortsType>
 {
-    fn from((linter_ports, block_scanner): (&'lint LinterPortsType, &'lint BlockScanner)) -> Self {
-        Self {
+    type Error = LinterPortsError<LinterPortsType>;
+
+    fn try_from(
+        (linter_ports, block_pattern): (&'lint LinterPortsType, &BlockPattern),
+    ) -> Result<Self, Self::Error> {
+        BlockScanner::try_compile_pattern(linter_ports, block_pattern).map(|block_scanner| Self {
             linter_ports,
             block_scanner,
-        }
+        })
     }
 }
 
-impl<LinterPortsType> BlockLinter<'_, LinterPortsType> {
+impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
     pub(crate) const BATCH_SIZE: usize = 8000;
 }
 
@@ -261,14 +266,15 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
             while batch.len() >= Self::BATCH_SIZE || (last_document && !batch.is_empty()) {
                 let batch_size = batch.len().min(Self::BATCH_SIZE);
                 let batch_blocks: Vec<BatchBlock> = batch.drain(..batch_size).collect();
-                let class_lists: Vec<ClassList> = batch_blocks
+                let class_lists: Vec<ClassListRecord> = batch_blocks
                     .iter()
-                    .map(|batch_block| batch_block.block().class_list().clone())
+                    .map(|batch_block| ClassListRecord::from(batch_block.block().class_list()))
                     .collect();
                 let class_findings = inspection.try_inspect_class_lists(&class_lists)?;
                 for class_finding in class_findings {
                     let batch_block = &batch_blocks[class_finding.list_index()];
-                    try_record_finding(batch_block, class_finding.finding())?;
+                    let finding = Finding::from(class_finding.finding().clone());
+                    try_record_finding(batch_block, &finding)?;
                 }
             }
         }

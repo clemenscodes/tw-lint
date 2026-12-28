@@ -5,9 +5,12 @@ mod region;
 use crate::rewrite::BlockRewrite;
 use crate::source_text::indentation::Indentation;
 use crate::source_text::region::Region;
-use domain_driven_design_core::layer::{DomainLayer, Layer};
-use domain_driven_design_core::value_object::ValueObject;
-use std::cmp::Reverse;
+use crate::span::BlockSpan;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::cmp::Reverse;
+use domain_driven_design_application::layer::{DomainLayer, Layer};
+use domain_driven_design_application::value_object::ValueObject;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct SourceText {
@@ -35,7 +38,11 @@ impl SourceText {
         Self { text }
     }
 
-    pub(crate) fn mask_comments(&self) -> Self {
+    pub fn select_text(&self, block_span: BlockSpan) -> &str {
+        &self.text[block_span.offsets()]
+    }
+
+    pub fn mask_comments(&self) -> Self {
         let bytes = self.text.as_bytes();
         let mut masked_bytes = Vec::with_capacity(bytes.len());
         let mut region = Region::default();
@@ -54,7 +61,7 @@ impl SourceText {
         Self { text }
     }
 
-    pub(crate) fn maybe_closing_offset(&self, start_offset: usize) -> Option<usize> {
+    pub fn maybe_block_span(&self, start_offset: usize) -> Option<BlockSpan> {
         let mut depth: usize = 1;
         let mut region = Region::default();
         for (offset, byte) in self.text.bytes().enumerate().skip(start_offset) {
@@ -64,7 +71,7 @@ impl SourceText {
                 _ => depth,
             };
             if depth == 0 {
-                return Some(offset);
+                return Some(BlockSpan::from(start_offset..offset));
             }
             region = region.compute_next_region(byte);
         }
@@ -91,7 +98,7 @@ impl From<String> for SourceText {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::span::BlockSpan;
+    use alloc::string::ToString;
 
     #[test]
     fn a_mask_blanks_comments_and_preserves_every_offset() {
@@ -119,10 +126,11 @@ mod tests {
     fn the_closing_bracket_balances_the_opening_one() {
         let source_text = SourceText::from(String::from(r#"[a[0], "]\"]"] b"#));
 
-        let offset = source_text.maybe_closing_offset(1);
+        let block_span = source_text.maybe_block_span(1).unwrap();
 
-        assert_eq!(offset, Some(13));
-        assert_eq!(source_text.maybe_closing_offset(14), None);
+        assert_eq!(block_span, BlockSpan::from(1..13));
+        assert_eq!(source_text.select_text(block_span), r#"a[0], "]\"]""#);
+        assert_eq!(source_text.maybe_block_span(14), None);
     }
 
     #[test]

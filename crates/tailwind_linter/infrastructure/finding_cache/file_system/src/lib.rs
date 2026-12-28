@@ -11,9 +11,9 @@ pub use revision::Revision;
 
 use crate::configuration::CacheConfiguration;
 use crate::document::CacheDocument;
-use domain_driven_design_core::adapter::Adapter;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
-use domain_driven_design_core::port::{DrivenPort, Port};
+use domain_driven_design_application::adapter::Adapter;
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::port::{DrivenPort, Port};
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::os::unix::ffi::OsStrExt;
@@ -115,13 +115,10 @@ impl FindingCachePort for FindingCache {
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+    use tailwind_linter_application::record::class_list::tests::fixture::class_list_record_factory;
+    use tailwind_linter_application::record::finding::FindingRecord;
     use tailwind_linter_application::setting::Setting;
     use tailwind_linter_application::setting::layer::SettingLayer;
-    use tailwind_linter_core_class::list::ClassList;
-    use tailwind_linter_core_class::list::replacement::Replacement;
-    use tailwind_linter_core_finding::Finding;
-    use tailwind_linter_core_finding::conflict::tests::fixture::conflict_factory;
-    use tailwind_linter_core_finding::suggestion::Suggestion;
     use tempfile::TempDir;
 
     mod helper {
@@ -153,16 +150,21 @@ mod tests {
         }
 
         pub(super) fn finding_index_factory() -> FindingIndex {
-            let replacement = Replacement::from((0..8, String::from("w-full")));
-            let suggestion = Suggestion::from((String::from("a statement"), replacement));
-            let conflict = conflict_factory("block", "flex");
             let findings = vec![
-                Finding::Suggestion { suggestion },
-                Finding::Conflict { conflict },
+                FindingRecord::Suggestion {
+                    statement: String::from("a statement"),
+                    start_character: 0,
+                    end_character: 8,
+                    text: String::from("w-full"),
+                },
+                FindingRecord::Conflict {
+                    left_class: String::from("block"),
+                    right_class: String::from("flex"),
+                },
             ];
             let list_findings = [
-                (ClassList::from("w-[100%] block flex"), findings),
-                (ClassList::from("gap-2"), Vec::new()),
+                (class_list_record_factory("w-[100%] block flex"), findings),
+                (class_list_record_factory("gap-2"), Vec::new()),
             ];
             FindingIndex::from_iter(list_findings)
         }

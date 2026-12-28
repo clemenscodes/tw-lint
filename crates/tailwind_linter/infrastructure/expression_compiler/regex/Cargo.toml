@@ -1,0 +1,18 @@
+[package]
+name = "tailwind_linter_infrastructure_expression_compiler_regex"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "The compiler of regular expressions."
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+tailwind_linter_application.workspace = true
+domain_driven_design_application.workspace = true
+regex.workspace = true

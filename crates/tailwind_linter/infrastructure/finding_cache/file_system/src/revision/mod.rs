@@ -5,7 +5,7 @@ use crate::error::FindingCacheError;
 use crate::program::Program;
 use crate::revision::input_file::InputFile;
 use crate::style_sheet::StyleSheet;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::env;

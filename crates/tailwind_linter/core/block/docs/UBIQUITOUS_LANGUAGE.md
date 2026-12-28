@@ -4,14 +4,9 @@
 |---|---|
 | Block | The classes between the brackets of one container, with their line and their span. |
 | Block Comment | A comment between `/*` and `*/`, and its depth. |
-| Block Pattern | The expression of a container and the expression of a class. |
 | Block Rewrite | The span of a block and the text that takes over from it. |
-| Block Scanner | The service that yields the blocks of a source text. |
 | Block Span | The offsets between the brackets of a block. |
 | Byte | A byte of a source text. |
-| Class Expression | The regular expression whose first group is a class. |
-| Class Match | The group of a match that is a class. |
-| Class Regex | The automaton of the class expression. |
 | Code | The region outside of literals and comments. |
 | Comment | A part of a source text the compiler skips. |
 | Compose Indentation | To return the indentation of the line around an offset. |
@@ -19,8 +14,7 @@
 | Compute Delimiter Region | To return the region a delimiter opens. |
 | Compute Next Region | To return the region of the byte after a byte. |
 | Container | The opener of a block, such as `tw![`. |
-| Container Expression | The regular expression for the opener of a block. |
-| Container Regex | The automaton of the container expression. |
+| Container Offset | The offset of the first byte of a container. |
 | Count Line Breaks | To return the count of the lines before an offset. |
 | Delimiter | Two bytes that open or close a comment. |
 | Depth | The count of brackets or comments that are open. |
@@ -35,15 +29,12 @@
 | Mask Comments | To return a source text whose comments are blank. |
 | Masked Byte | A byte of a masked text. |
 | Masked Text | A source text whose comments are blank. |
-| Maybe Closing Offset | The closing offset of a container that has one. |
+| Maybe Block Span | The span of a container that has a closing bracket. |
 | Offset | The count of bytes before a position of a source text. |
-| Pattern | The module of the patterns of a block. |
 | Region | What a byte of a source text belongs to: code, a literal or a comment. |
 | Rewrite | The module of the rewrites of a block. |
 | Rewrite Blocks | To return a source text with the texts of the rewrites. |
-| Scan Blocks | To return the blocks of a source text. |
-| Scan Classes | To return the classes between two brackets. |
-| Scanner | The module of the scanner of blocks. |
+| Select Text | To return the text of a span. |
 | Source Text | The text of one source file. |
 | Span | The offsets a block fills. |
 | Start Offset | The offset of the first byte of a block. |

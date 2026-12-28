@@ -18,7 +18,6 @@
   shellcheck,
   statix,
   tailwindcss-language-server,
-  test-processes,
 }:
 mkShellNoCC {
   name = "tailwind_linter";
@@ -44,7 +43,7 @@ mkShellNoCC {
 
   RUSTFMT = "${rust-formatter}/bin/rustfmt";
 
-  NATIVE_TEST_RUNNER = "${test-processes}/bin/test-processes";
+  NATIVE_TEST_RUNNER = "${gates}/bin/gates test";
 
   TW_LINT_SERVER = lib.getExe tailwindcss-language-server;
 

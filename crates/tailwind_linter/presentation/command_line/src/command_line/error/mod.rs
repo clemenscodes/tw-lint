@@ -1,13 +1,19 @@
-use domain_driven_design_core::layer::{Layer, PresentationLayer};
+use domain_driven_design_application::layer::{Layer, PresentationLayer};
 use std::fmt;
 use tailwind_linter_application::linter::error::LinterError;
 use tailwind_linter_application::setting::SettingError;
 use tailwind_linter_infrastructure_dialogue_terminal::DialogueError;
+use tailwind_linter_infrastructure_expression_compiler_regex::ExpressionError;
 use tailwind_linter_infrastructure_language_server_tailwind::LanguageServerError;
 use tailwind_linter_infrastructure_setting_source_toml::SettingSourceError;
 use tailwind_linter_infrastructure_source_tree_file_system::SourceTreeError;
 
-type AdapterError = LinterError<DialogueError, LanguageServerError, SourceTreeError>;
+type AdapterError = LinterError<
+    DialogueError,
+    ExpressionError,
+    LanguageServerError,
+    SourceTreeError,
+>;
 
 #[derive(Debug)]
 pub(crate) enum CommandLineError {

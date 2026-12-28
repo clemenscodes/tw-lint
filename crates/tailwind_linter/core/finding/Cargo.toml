@@ -12,9 +12,6 @@ workspace = true
 [lib]
 path = "src/lib.rs"
 
-[features]
-fixture = []
-
 [dependencies]
 tailwind_linter_core_class.workspace = true
-domain_driven_design_core.workspace = true
+domain_driven_design_application.workspace = true

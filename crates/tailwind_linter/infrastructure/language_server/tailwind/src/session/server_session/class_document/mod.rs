@@ -1,13 +1,9 @@
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
 use lsp_types::{Diagnostic, DiagnosticSeverity, NumberOrString};
 use std::fmt;
 use tailwind_linter_application::language_server::session::class_finding::ClassFinding;
-use tailwind_linter_core_class::Class;
-use tailwind_linter_core_class::list::ClassList;
-use tailwind_linter_core_class::list::replacement::Replacement;
-use tailwind_linter_core_finding::Finding;
-use tailwind_linter_core_finding::conflict::Conflict;
-use tailwind_linter_core_finding::suggestion::Suggestion;
+use tailwind_linter_application::record::class_list::ClassListRecord;
+use tailwind_linter_application::record::finding::FindingRecord;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct ClassDocument {
@@ -19,8 +15,8 @@ impl Layer for ClassDocument {
     type Layer = InfrastructureLayer;
 }
 
-impl From<(&[ClassList], i32)> for ClassDocument {
-    fn from((class_lists, class_document_version): (&[ClassList], i32)) -> Self {
+impl From<(&[ClassListRecord], i32)> for ClassDocument {
+    fn from((class_lists, class_document_version): (&[ClassListRecord], i32)) -> Self {
         let marker = format!("twlint-{class_document_version}");
         let lines: Vec<String> = class_lists
             .iter()
@@ -65,39 +61,44 @@ impl ClassDocument {
             .collect()
     }
 
-    fn maybe_finding(diagnostic: Diagnostic) -> Option<Finding> {
+    fn maybe_finding(diagnostic: Diagnostic) -> Option<FindingRecord> {
         let suggestion_code = NumberOrString::String(String::from(Self::SUGGESTION_CODE));
         if diagnostic.code == Some(suggestion_code) {
-            Self::maybe_suggestion(diagnostic).map(|suggestion| Finding::Suggestion { suggestion })
+            Self::maybe_suggestion(diagnostic)
         } else if diagnostic.severity <= Some(DiagnosticSeverity::WARNING) {
-            Self::maybe_conflict(&diagnostic.message).map(|conflict| Finding::Conflict { conflict })
+            Self::maybe_conflict(&diagnostic.message)
         } else {
             None
         }
     }
 
-    fn maybe_suggestion(diagnostic: Diagnostic) -> Option<Suggestion> {
+    fn maybe_suggestion(diagnostic: Diagnostic) -> Option<FindingRecord> {
         let Diagnostic { range, message, .. } = diagnostic;
         let characters = [range.start, range.end]
             .map(|position| Self::compute_list_character(position.character));
         message
             .split_once(Self::SUGGESTION_SEPARATOR)
             .and_then(|(_, text)| text.rsplit_once('`'))
-            .map(|(text, _)| String::from(text))
-            .map(|text| {
+            .map(|(text, _)| {
                 let [start_character, end_character] = characters;
-                Replacement::from((start_character..end_character, text))
+                FindingRecord::Suggestion {
+                    statement: message.clone(),
+                    start_character,
+                    end_character,
+                    text: String::from(text),
+                }
             })
-            .map(|replacement| Suggestion::from((message, replacement)))
     }
 
-    fn maybe_conflict(statement: &str) -> Option<Conflict> {
-        let mut classes = statement
-            .split('\'')
-            .skip(1)
-            .step_by(2)
-            .map(|class_text| Class::from(String::from(class_text)));
-        classes.next().zip(classes.next()).map(Conflict::from)
+    fn maybe_conflict(statement: &str) -> Option<FindingRecord> {
+        let mut class_texts = statement.split('\'').skip(1).step_by(2).map(String::from);
+        class_texts
+            .next()
+            .zip(class_texts.next())
+            .map(|(left_class, right_class)| FindingRecord::Conflict {
+                left_class,
+                right_class,
+            })
     }
 
     fn compute_list_character(character: u32) -> usize {
@@ -111,6 +112,7 @@ impl ClassDocument {
 mod tests {
     use super::*;
     use lsp_types::{Position, Range};
+    use tailwind_linter_application::record::class_list::tests::fixture::class_list_record_factory;
 
     mod fixture {
         use super::*;
@@ -135,7 +137,10 @@ mod tests {
 
     #[test]
     fn every_class_list_is_a_line_of_the_document() {
-        let class_lists = [ClassList::from("flex gap-2"), ClassList::from("block")];
+        let class_lists = [
+            class_list_record_factory("flex gap-2"),
+            class_list_record_factory("block"),
+        ];
 
         let class_document = ClassDocument::from((&class_lists[..], 3));
 
@@ -160,14 +165,19 @@ mod tests {
 
         let class_findings = class_document.translate_diagnostics(diagnostics);
 
-        let replacement = Replacement::from((5..13, String::from("w-full")));
-        let suggestion = Suggestion::from((String::from(suggestion_statement), replacement));
-        let left_class = Class::from(String::from("block"));
-        let right_class = Class::from(String::from("flex"));
-        let conflict = Conflict::from((left_class, right_class));
+        let suggestion = FindingRecord::Suggestion {
+            statement: String::from(suggestion_statement),
+            start_character: 5,
+            end_character: 13,
+            text: String::from("w-full"),
+        };
+        let conflict = FindingRecord::Conflict {
+            left_class: String::from("block"),
+            right_class: String::from("flex"),
+        };
         let expectation = [
-            ClassFinding::from((0, Finding::Suggestion { suggestion })),
-            ClassFinding::from((1, Finding::Conflict { conflict })),
+            ClassFinding::from((0, suggestion)),
+            ClassFinding::from((1, conflict)),
         ];
         assert_eq!(class_findings, expectation);
     }

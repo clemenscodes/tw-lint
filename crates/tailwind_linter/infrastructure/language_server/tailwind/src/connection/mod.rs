@@ -1,5 +1,5 @@
 use crate::error::LanguageServerError;
-use domain_driven_design_core::layer::{InfrastructureLayer, Layer};
+use domain_driven_design_application::layer::{InfrastructureLayer, Layer};
 use lsp_server::{Message, Notification, Request, RequestId, Response};
 use lsp_types::{Diagnostic, PublishDiagnosticsParams};
 use serde_json::Value;

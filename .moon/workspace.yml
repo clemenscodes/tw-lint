@@ -18,8 +18,8 @@ constraints:
   enforceLayerRelationships: true
   tagRelationships:
     domain: ['domain']
-    application: ['application', 'domain']
-    infrastructure: ['infrastructure', 'application', 'domain']
+    application: ['domain']
+    infrastructure: ['infrastructure', 'application']
     presentation: ['presentation', 'application', 'infrastructure']
     tailwind_linter: ['tailwind_linter']
     nostd: ['nostd']

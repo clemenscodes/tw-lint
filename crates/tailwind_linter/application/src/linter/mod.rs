@@ -12,9 +12,9 @@ use crate::linter::document_linter::DocumentLinter;
 use crate::linter::error::LinterPortsError;
 use crate::linter::ports::LinterPorts;
 use crate::linter::verdict::Verdict;
-use domain_driven_design_core::application_service::ApplicationService;
-use domain_driven_design_core::command::SynchronousCommandHandler;
-use domain_driven_design_core::layer::{ApplicationLayer, Layer};
+use domain_driven_design_application::application_service::ApplicationService;
+use domain_driven_design_application::command::SynchronousCommandHandler;
+use domain_driven_design_application::layer::{ApplicationLayer, Layer};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Linter<LinterPortsType> {
@@ -38,9 +38,9 @@ impl<LinterPortsType: LinterPorts> SynchronousCommandHandler<Lint> for Linter<Li
 
     fn dispatch_command(&self, lint: Lint) -> Self::Outcome {
         match lint.scope() {
-            LintScope::Blocks { block_scanner } => {
-                let block_linter = BlockLinter::from((&self.linter_ports, block_scanner));
-                block_linter.try_lint_blocks(lint.mode())
+            LintScope::Blocks { block_pattern } => {
+                BlockLinter::try_from((&self.linter_ports, block_pattern))
+                    .and_then(|block_linter| block_linter.try_lint_blocks(lint.mode()))
             }
             LintScope::Documents => {
                 let document_linter = DocumentLinter::from(&self.linter_ports);
@@ -57,6 +57,8 @@ mod tests {
     use crate::dialogue::choice::Choice;
     use crate::dialogue::entry::Entry;
     use crate::dialogue::question::Question;
+    use crate::expression_compiler::ExpressionCompiler;
+    use crate::expression_compiler::expression::tests::FixtureExpression;
     use crate::finding_cache::FindingCache;
     use crate::finding_cache::index::FindingIndex;
     use crate::language_server::LanguageServer;
@@ -66,25 +68,22 @@ mod tests {
     use crate::language_server::session::Session;
     use crate::language_server::session::class_finding::ClassFinding;
     use crate::lint::mode::LintMode;
+    use crate::lint::scope::pattern::BlockPattern;
     use crate::linter::error::LinterError;
+    use crate::record::class_list::ClassListRecord;
+    use crate::record::finding::FindingRecord;
     use crate::source_tree::SourceTree;
     use crate::source_tree::document::SourceDocument;
     use crate::source_tree::path::SourcePath;
     use crate::source_tree::path::tests::fixture::source_path_factory;
-    use domain_driven_design_core::adapter::Adapter;
-    use domain_driven_design_core::port::{DrivenPort, Port};
+    use domain_driven_design_application::adapter::Adapter;
+    use domain_driven_design_application::port::{DrivenPort, Port};
     use std::cell::RefCell;
     use std::collections::BTreeMap;
     use std::error::Error;
     use std::fmt;
     use std::path::PathBuf;
     use std::rc::Rc;
-    use tailwind_linter_core_block::scanner::tests::fixture::scanner_factory;
-    use tailwind_linter_core_class::list::ClassList;
-    use tailwind_linter_core_class::list::replacement::Replacement;
-    use tailwind_linter_core_finding::Finding;
-    use tailwind_linter_core_finding::conflict::tests::fixture::conflict_factory;
-    use tailwind_linter_core_finding::suggestion::Suggestion;
 
     const SURPLUS_CLASS: &str = "w-[100%]";
 
@@ -115,7 +114,7 @@ mod tests {
     }
 
     impl Layer for FixtureAdapter {
-        type Layer = domain_driven_design_core::layer::InfrastructureLayer;
+        type Layer = domain_driven_design_application::layer::InfrastructureLayer;
     }
 
     impl Adapter for FixtureAdapter {}
@@ -126,11 +125,16 @@ mod tests {
 
     impl LinterPorts for FixtureAdapter {
         type Dialogue = Self;
+        type ExpressionCompiler = Self;
         type FindingCache = Self;
         type LanguageServer = Self;
         type SourceTree = Self;
 
         fn dialogue(&self) -> &Self::Dialogue {
+            self
+        }
+
+        fn expression_compiler(&self) -> &Self::ExpressionCompiler {
             self
         }
 
@@ -144,6 +148,19 @@ mod tests {
 
         fn source_tree(&self) -> &Self::SourceTree {
             self
+        }
+    }
+
+    impl ExpressionCompiler for FixtureAdapter {
+        type Expression = FixtureExpression;
+        type ExpressionError = PortError;
+
+        fn try_compile_expression(
+            &self,
+            expression_text: &str,
+        ) -> Result<Self::Expression, Self::ExpressionError> {
+            self.try_count_port()
+                .map(|()| FixtureExpression::from(expression_text))
         }
     }
 
@@ -246,7 +263,7 @@ mod tests {
 
         fn try_inspect_class_lists(
             &mut self,
-            class_lists: &[ClassList],
+            class_lists: &[ClassListRecord],
         ) -> Result<Vec<ClassFinding>, Self::SessionError> {
             self.try_count_port()?;
             self.list_counts.borrow_mut().push(class_lists.len());
@@ -255,30 +272,28 @@ mod tests {
                 let text = class_list.to_string();
                 if let Some(start_character) = text.find(SURPLUS_CLASS) {
                     let end_character = start_character + SURPLUS_CLASS.len();
-                    let characters = start_character..end_character;
-                    let replacement = Replacement::from((characters, String::from("w-full")));
-                    let statement = String::from("a statement");
-                    let suggestion = Suggestion::from((statement, replacement));
-                    let finding = Finding::Suggestion { suggestion };
+                    let finding = FindingRecord::Suggestion {
+                        statement: String::from("a statement"),
+                        start_character,
+                        end_character,
+                        text: String::from("w-full"),
+                    };
                     class_findings.push(ClassFinding::from((list_index, finding)));
                 }
                 if text.contains("block flex") {
                     for (left_class, right_class) in [("flex", "block"), ("block", "flex")] {
-                        let conflict = conflict_factory(left_class, right_class);
-                        let finding = Finding::Conflict { conflict };
+                        let finding = helper::conflict_record_factory(left_class, right_class);
                         class_findings.push(ClassFinding::from((list_index, finding)));
                     }
                 }
                 if text.contains("block flex grid") {
                     for (left_class, right_class) in [("block", "grid"), ("flex", "grid")] {
-                        let conflict = conflict_factory(left_class, right_class);
-                        let finding = Finding::Conflict { conflict };
+                        let finding = helper::conflict_record_factory(left_class, right_class);
                         class_findings.push(ClassFinding::from((list_index, finding)));
                     }
                 }
             }
-            let conflict = conflict_factory("a", "b");
-            let finding = Finding::Conflict { conflict };
+            let finding = helper::conflict_record_factory("a", "b");
             class_findings.push(ClassFinding::from((class_lists.len(), finding)));
             Ok(class_findings)
         }
@@ -361,8 +376,18 @@ mod tests {
         }
 
         pub(super) fn block_lint_factory(mode: LintMode) -> Lint {
-            let block_scanner = scanner_factory();
-            Lint::from((mode, LintScope::Blocks { block_scanner }))
+            let block_pattern = BlockPattern::from((String::from("tw!["), String::from("\"")));
+            Lint::from((mode, LintScope::Blocks { block_pattern }))
+        }
+
+        pub(super) fn conflict_record_factory(
+            left_class: &str,
+            right_class: &str,
+        ) -> FindingRecord {
+            FindingRecord::Conflict {
+                left_class: String::from(left_class),
+                right_class: String::from(right_class),
+            }
         }
 
         pub(super) fn read_texts(fixture_adapter: &FixtureAdapter) -> Vec<String> {
@@ -514,7 +539,7 @@ mod tests {
     fn a_warning_nobody_receives_ends_the_lint() {
         let adapters = [0, 1].map(|finding_size| FixtureAdapter {
             finding_size,
-            port_size: 0,
+            port_size: 2,
             ..helper::adapter_factory(&[r#"tw!["flex"]"#], &[])
         });
 
@@ -659,7 +684,7 @@ mod tests {
         let failure_counts = lints
             .map(|lint| helper::count_failures(&lint, &texts, &[Choice::LeftClass]));
 
-        assert_eq!(failure_counts, [9, 11, 10, 6, 6]);
+        assert_eq!(failure_counts, [11, 13, 12, 6, 6]);
         assert_eq!(PortError.to_string(), "the port has an error");
     }
 }

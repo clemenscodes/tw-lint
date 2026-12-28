@@ -41,6 +41,10 @@ crate, no member and no directory of this repository belongs to the gates:
 | `gates hook` | judges the call of a tool an agent is about to make: it refuses a command that breaks a rule and repeats the rule of the nouns on every change of a vocabulary |
 | `gates test <program>` | runs every test of a program of tests in a process of its own, each within a bound of time |
 
+`.claude/settings.json` calls `gates hook` through `direnv exec`, so the hook binds a session that was
+not started in the dev shell as well. direnv has to be allowed in the repository once, with
+`direnv allow`.
+
 `nix flake update rust-harness-gates` takes the newest gates. A rule that is wrong is changed
 in `rust-harness-gates`, for every project at once, and never circumvented here.
 
@@ -125,12 +129,12 @@ tasks:
       mergeArgs: 'replace'
 ```
 
-A crate built without the standard library, tagged `nostd`, names `cargo/compilation/web_assembly`
-in its own `moon.yml` and in its `ci`, which runs `cargo check --release --locked --target
-wasm32v1-none --package <crate>` with the target directory `target/moon/compilation`, and
-`nix/build/compilation/web_assembly` in its `pure`, which builds the check
-`compilation-web_assembly-<crate>` that the attribute `compilationTargets` of its `nix/default.nix`
-names. A check links nothing.
+Every crate built without the standard library, so every core, has the tag `nostd`. With the tag it
+inherits `.moon/tasks/nostd.yml`. The task `cargo/compilation/web_assembly` is part of its `ci` and
+runs `cargo check --release --locked --target wasm32v1-none --package <crate>` with the target
+directory `target/moon/compilation`. The task `nix/build/compilation/web_assembly` is part of its
+`pure` and builds the check `compilation-web_assembly-<crate>`, which the attribute
+`compilationTargets` of its `nix/default.nix` names. A check links nothing.
 
 ## The commit message
 

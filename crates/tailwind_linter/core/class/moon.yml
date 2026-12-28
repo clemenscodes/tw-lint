@@ -4,4 +4,4 @@ id: 'tailwind_linter_core_class'
 language: 'rust'
 stack: 'systems'
 layer: 'library'
-tags: ['crate', 'tailwind_linter', 'domain']
+tags: ['crate', 'tailwind_linter', 'domain', 'nostd']

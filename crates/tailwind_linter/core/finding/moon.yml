@@ -4,7 +4,7 @@ id: 'tailwind_linter_core_finding'
 language: 'rust'
 stack: 'systems'
 layer: 'library'
-tags: ['crate', 'tailwind_linter', 'domain']
+tags: ['crate', 'tailwind_linter', 'domain', 'nostd']
 
 dependsOn:
   - 'tailwind_linter_core_class'

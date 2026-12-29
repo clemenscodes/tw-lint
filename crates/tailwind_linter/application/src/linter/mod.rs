@@ -79,7 +79,7 @@ mod tests {
     use domain_driven_design_application::adapter::Adapter;
     use domain_driven_design_application::port::{DrivenPort, Port};
     use std::cell::RefCell;
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::error::Error;
     use std::fmt;
     use std::path::PathBuf;
@@ -270,6 +270,16 @@ mod tests {
             let mut class_findings = Vec::new();
             for (list_index, class_list) in class_lists.iter().enumerate() {
                 let text = class_list.to_string();
+                let class_texts: Vec<&str> = text.split(' ').collect();
+                let mut distinct_classes = BTreeSet::new();
+                if let Some(class_text) = class_texts
+                    .iter()
+                    .find(|class_text| !distinct_classes.insert(**class_text))
+                {
+                    let finding = helper::conflict_record_factory(class_text, class_text);
+                    class_findings.push(ClassFinding::from((list_index, finding)));
+                    continue;
+                }
                 if let Some(start_character) = text.find(SURPLUS_CLASS) {
                     let end_character = start_character + SURPLUS_CLASS.len();
                     let finding = FindingRecord::Suggestion {
@@ -569,7 +579,7 @@ mod tests {
         let entry = Entry::FixSummary {
             fix_count: 1,
             layout_count: 1,
-            conflict_count: 2,
+            conflict_count: 1,
         };
         let expectation = [
             "tw![\n    \"w-full\",\n    \"flex\",\n]",
@@ -579,6 +589,77 @@ mod tests {
         assert_eq!(verdict, Verdict::Acceptance);
         assert_eq!(fixture_adapter.entries.borrow().last(), Some(&entry));
         assert_eq!(helper::read_texts(&fixture_adapter), expectation);
+    }
+
+    #[test]
+    fn a_fix_counts_the_conflicts_a_check_after_it_reports() {
+        let texts = [
+            r#"tw!["flex", "flex"]"#,
+            r#"tw!["block", "flex", "block"]; tw!["block", "flex"]"#,
+        ];
+        let fixture_adapter = helper::adapter_factory(&texts, &[]);
+        let linter = Linter::from(fixture_adapter.clone());
+
+        let verdict = linter
+            .dispatch_command(helper::block_lint_factory(LintMode::Fix))
+            .unwrap();
+
+        let entry = Entry::FixSummary {
+            fix_count: 0,
+            layout_count: 3,
+            conflict_count: 2,
+        };
+        assert_eq!(verdict, Verdict::Acceptance);
+        assert_eq!(fixture_adapter.entries.borrow().last(), Some(&entry));
+        let check = helper::block_lint_factory(LintMode::Check);
+        assert_eq!(linter.dispatch_command(check), Ok(Verdict::Violation));
+        let entry = Entry::CheckSummary {
+            suggestion_count: 0,
+            conflict_count: 2,
+        };
+        assert_eq!(fixture_adapter.entries.borrow().last(), Some(&entry));
+    }
+
+    #[test]
+    fn a_resolution_removes_duplicates_without_a_question() {
+        let texts = [r#"tw!["flex", "flex"]"#, r#"tw!["block", "flex", "block"]"#];
+        let fixture_adapter = helper::adapter_factory(&texts, &[Choice::RightClass]);
+        let linter = Linter::from(fixture_adapter.clone());
+
+        let outcome = linter.dispatch_command(helper::block_lint_factory(LintMode::Resolution));
+
+        let entry = Entry::ResolutionSummary { class_count: 3 };
+        let expectation = ["tw![\n    \"flex\",\n]"; 2];
+        assert_eq!(outcome, Ok(Verdict::Acceptance));
+        assert_eq!(fixture_adapter.questions.borrow().len(), 1);
+        assert_eq!(fixture_adapter.entries.borrow().last(), Some(&entry));
+        assert_eq!(helper::read_texts(&fixture_adapter), expectation);
+    }
+
+    #[test]
+    fn a_resolution_never_writes_a_block_without_a_conflict() {
+        let texts = [r#"tw!["flex", "gap-2"]"#];
+        let fixture_adapter = helper::adapter_factory(&texts, &[]);
+        let linter = Linter::from(fixture_adapter.clone());
+
+        let outcome = linter.dispatch_command(helper::block_lint_factory(LintMode::Resolution));
+
+        let entry = Entry::ResolutionSummary { class_count: 0 };
+        assert_eq!(outcome, Ok(Verdict::Acceptance));
+        assert_eq!(*fixture_adapter.entries.borrow(), [entry]);
+        assert_eq!(helper::read_texts(&fixture_adapter), texts);
+    }
+
+    #[test]
+    fn the_end_of_the_dialogue_leaves_later_duplicates() {
+        let texts = [r#"tw!["block", "flex", "block"]"#, r#"tw!["flex", "flex"]"#];
+        let fixture_adapter = helper::adapter_factory(&texts, &[Choice::DialogueEnd]);
+        let linter = Linter::from(fixture_adapter.clone());
+
+        let outcome = linter.dispatch_command(helper::block_lint_factory(LintMode::Resolution));
+
+        assert_eq!(outcome, Ok(Verdict::Acceptance));
+        assert_eq!(helper::read_texts(&fixture_adapter), texts);
     }
 
     #[test]

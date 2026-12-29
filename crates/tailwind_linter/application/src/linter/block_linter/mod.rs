@@ -78,7 +78,7 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
         let mut maybe_source_path = None;
         let mut conflicts = BTreeSet::new();
         let mut suggestion_count = 0;
-        self.try_inspect_blocks(|batch_block, finding| {
+        self.try_inspect_blocks(LintMode::Check, |batch_block, finding| {
             let source_path = batch_block.source_path();
             let line = batch_block.block().line();
             let entry = match finding {
@@ -113,9 +113,9 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
     fn try_fix_blocks(&self) -> Result<Verdict, LinterPortsError<LinterPortsType>> {
         let mut maybe_source_path = None;
         let mut location_replacements = LocationReplacements::new();
+        let mut conflicts = BTreeSet::new();
         let mut fix_count = 0;
-        let mut conflict_count = 0;
-        self.try_inspect_blocks(|batch_block, finding| match finding {
+        self.try_inspect_blocks(LintMode::Fix, |batch_block, finding| match finding {
             Finding::Suggestion { suggestion } => {
                 location_replacements
                     .entry(batch_block.location())
@@ -129,8 +129,8 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
                 self.try_record_heading(&mut maybe_source_path, batch_block.source_path())?;
                 self.try_record_entry(&entry)
             }
-            Finding::Conflict { .. } => {
-                conflict_count += 1;
+            Finding::Conflict { conflict } => {
+                conflicts.insert((batch_block.location(), conflict.sort_classes()));
                 Ok(())
             }
         })?;
@@ -138,7 +138,7 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
         let entry = Entry::FixSummary {
             fix_count,
             layout_count,
-            conflict_count,
+            conflict_count: conflicts.len(),
         };
         self.try_record_entry(&entry).map(|()| Verdict::Acceptance)
     }
@@ -161,6 +161,7 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
                     .map_or(&[][..], Vec::as_slice);
                 let class_list = block
                     .class_list()
+                    .remove_duplicates()
                     .replace_classes(replacements)
                     .remove_duplicates();
                 let block_rewrite = block.compose_rewrite(&class_list);
@@ -176,7 +177,7 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
 
     fn try_resolve_conflicts(&self) -> Result<Verdict, LinterPortsError<LinterPortsType>> {
         let mut location_conflicts = LocationConflicts::new();
-        self.try_inspect_blocks(|batch_block, finding| {
+        self.try_inspect_blocks(LintMode::Resolution, |batch_block, finding| {
             match finding {
                 Finding::Suggestion { .. } => {}
                 Finding::Conflict { conflict } => {
@@ -192,6 +193,7 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
             Ok(())
         })?;
         let mut class_count = 0;
+        let mut dialogue_end = false;
         for source_path in self.try_list_paths()? {
             let source_document = self.try_read_document(&source_path)?;
             let mut block_rewrites = Vec::new();
@@ -203,12 +205,20 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
                 let conflicts = location_conflicts.remove(&location).unwrap_or_default();
                 let resolution = self.try_choose_classes(&source_path, &block, &conflicts)?;
                 if resolution.dialogue_end() {
+                    dialogue_end = true;
                     location_conflicts.clear();
                 }
                 let surplus_classes = resolution.surplus_classes();
-                if !surplus_classes.is_empty() {
-                    class_count += surplus_classes.len();
-                    let class_list = block.class_list().remove_classes(surplus_classes);
+                if dialogue_end && surplus_classes.is_empty() {
+                    continue;
+                }
+                let class_list = block
+                    .class_list()
+                    .remove_duplicates()
+                    .remove_classes(surplus_classes);
+                if &class_list != block.class_list() {
+                    class_count += block.class_list().classes().len();
+                    class_count -= class_list.classes().len();
                     block_rewrites.push(block.compose_rewrite(&class_list));
                 }
             }
@@ -242,6 +252,7 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
 
     fn try_inspect_blocks(
         &self,
+        mode: LintMode,
         mut try_record_finding: impl FnMut(
             &BatchBlock,
             &Finding,
@@ -268,7 +279,15 @@ impl<LinterPortsType: LinterPorts> BlockLinter<'_, LinterPortsType> {
                 let batch_blocks: Vec<BatchBlock> = batch.drain(..batch_size).collect();
                 let class_lists: Vec<ClassListRecord> = batch_blocks
                     .iter()
-                    .map(|batch_block| ClassListRecord::from(batch_block.block().class_list()))
+                    .map(|batch_block| {
+                        let class_list = batch_block.block().class_list();
+                        match mode {
+                            LintMode::Check => ClassListRecord::from(class_list),
+                            LintMode::Fix | LintMode::Resolution => {
+                                ClassListRecord::from(&class_list.remove_duplicates())
+                            }
+                        }
+                    })
                     .collect();
                 let class_findings = inspection.try_inspect_class_lists(&class_lists)?;
                 for class_finding in class_findings {

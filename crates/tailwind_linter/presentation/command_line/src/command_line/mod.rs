@@ -232,6 +232,21 @@ mod tests {
     }
 
     #[test]
+    fn a_resolution_of_the_real_server_never_empties_a_block() {
+        let text = "tw![\"flex\", \"flex\"]; tw![\"block\", \"flex\", \"block\"]";
+        let temp_dir = helper::source_tree_factory(text);
+        let arguments = [&BLOCK_ARGUMENTS[..], &["--resolve"]].concat();
+
+        let reaction = helper::lint_source(&temp_dir, &arguments, "1\n");
+
+        assert_eq!(reaction.exit_code, ExitCode::SUCCESS);
+        let expectation = "✓ removed 3 class(es) across your choices\n";
+        assert!(reaction.output.ends_with(expectation));
+        let expectation = "tw![\n    \"flex\",\n]; tw![\n    \"block\",\n]";
+        assert_eq!(helper::read_source(&temp_dir), expectation);
+    }
+
+    #[test]
     fn documents_without_a_container_reach_the_server_themselves() {
         let temp_dir = helper::source_tree_factory("tw![\"w-[100%]\"]");
         let fix_arguments = [&DOCUMENT_ARGUMENTS[..], &["--fix"]].concat();

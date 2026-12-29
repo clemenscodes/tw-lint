@@ -43,7 +43,8 @@ crate, no member and no directory of this repository belongs to the gates:
 
 `.claude/settings.json` calls `gates hook` through `direnv exec`, so the hook binds a session that was
 not started in the dev shell as well. direnv has to be allowed in the repository once, with
-`direnv allow`.
+`direnv allow`. Where the dev shell does not evaluate, the hook cannot start and lets every call
+pass: a hook that refused then would also block the repair of `flake.nix`.
 
 `nix flake update rust-harness-gates` takes the newest gates. A rule that is wrong is changed
 in `rust-harness-gates`, for every project at once, and never circumvented here.
@@ -88,10 +89,20 @@ its gates from `.moon/tasks/crate.yml`:
 |---|---|
 | `sources` | lists what compiling the crate reads, `Cargo.toml`, `build.rs` and `src`, and reaches the `sources` of its production dependencies |
 | `documents` | lists everything else of the crate, its README, `book.toml`, `docs`, `moon.yml`, `nix`, `tests` and `assets`, for the gates of the root |
+| `package_definition` | lists `Cargo.toml` and `nix` of the crate and reaches those of its dependencies |
 | `cargo/build/crate`, `cargo/crate` | build with the profile `release` and run the tests through nextest, in `target/moon/crate` |
 | `cargo/coverage` | runs `gates coverage`, which measures the region coverage and judges it, in `target/moon/coverage` |
-| `ci` | the two above, in `moon ci --downstream deep --include-relations` |
-| `nix/build/crate`, `nix/build/coverage` | the same gates pure, over a copy of the tree, outside `moon ci --downstream deep --include-relations`; `<crate>:pure` runs them |
+| `cargo/clippy` | runs `cargo clippy` over the crate and its tests, in `target/moon/clippy`; the root `Cargo.toml` denies every warning, so a finding fails it |
+| `ci` | the three above, in `moon ci --downstream deep --include-relations` |
+| `nix/build/crate`, `nix/build/coverage`, `nix/build/clippy` | the same gates pure, over a copy of the tree, outside `moon ci --downstream deep --include-relations`; `<crate>:pure` runs them |
+
+A crate of the layer `presentation` inherits `.moon/tasks/presentation.yml` too. Its task
+`nix/build/presentation` is part of its `ci` and builds the check `<crate>`, and with it everything
+the program is compiled from. It runs when the `package_definition` of the program, the toolchain,
+the setting of Cargo or a check of the flake changes, and not when a source changes, so a file or a
+tool that a `nix/default.nix` does not name is found where the manifest changes. A source that starts
+to need such a file while every manifest stays as it is shows only in `nix flake check`, which runs
+before the commit that ends a larger piece of work.
 
 A task lists only the files of its own project as its inputs, and every one of them it reads, so the
 gate never does any work twice: every task that compiles a crate lists its `Cargo.toml`, `*.rs` and
@@ -191,6 +202,7 @@ those of this repository.
 | `format`, `statix`, `deadnix`, `rustfmt`, `shell` | what `nixfmt`, `statix`, `deadnix`, `cargo fmt` and `shellcheck` report |
 | `comment` | a comment in Nix, shell, Python or Rust, the shebang excepted, test modules included |
 | `unsafe-code` | `unsafe`, the lint `unsafe_code` set in the manifest of a crate, and a workspace manifest that does not forbid it |
+| `lint` | a crate without `[lints]` with `workspace = true`, and a crate with an admitted `unsafe` whose own lints lack `warnings = "deny"` |
 | `language` | an identifier not made, without a gap, of whole terms of its languages: its own `vocabulary.toml`, those of the crates it depends on, linked crates included, the foreign crates its manifest names, and Rust; an identifier with letters outside ASCII. A name the code declares, a binding, a field or an item, passes only on terms; a name a foreign language lists may be used but not declared again, so a parameter `runtime` needs the term `Runtime` |
 | `ubiquitous-language` | a book `docs/UBIQUITOUS_LANGUAGE.md` that differs from what `gates book` prints from the `vocabulary.toml` |
 | `participle` | a term whose head, its last word, is a participle; a noun of a product that ends in -ing or -ed, such as `Posting`, joins `nouns` in `gates.toml` |
@@ -212,11 +224,10 @@ those of this repository.
 | `outputs` | an output of the flake `docs/OUTPUTS.md` does not state, and a row of an output that is gone |
 | `book` | a book that does not build or draws a warning, a page its summary names that does not exist, a page its summary leaves out or names twice |
 
-Two more tasks of the root judge the workspace with tools of their own:
+One more task of the root judges the workspace with a tool of its own:
 
 | Task | What it refuses |
 |---|---|
-| `nix/build/clippy` | every warning of clippy, over every target and every feature |
 | `nix/build/licenses` | a crate in the graph under a license the list of `deny.toml` does not allow |
 
 The tasks of a crate refuse the rest:
@@ -224,6 +235,7 @@ The tasks of a crate refuse the rest:
 | Task | What it refuses |
 |---|---|
 | `<crate>:cargo/crate` | a crate that does not build, and a test of it that fails |
+| `<crate>:cargo/clippy` | what `cargo clippy` reports for the crate, its tests included |
 | `<crate>:cargo/coverage` | a region of production code under the `src` of the crate that no test reaches; `src/main.rs`, the `src/lib.rs` of a `cdylib` and the test module are not judged |
 | `<crate>:cargo/compilation/<target>` | for a crate whose `nix/default.nix` names the attribute `compilationTargets`, a crate that does not compile for that target |
 

@@ -1,17 +1,30 @@
 {
   craneLibrary,
+  environment,
+  features,
+  inputs,
+  lib,
+  name,
   source,
-  version,
+  tools,
 }:
+let
+  workspace = craneLibrary.crateNameFromCargoToml { cargoToml = "${source}/Cargo.toml"; };
+in
 craneLibrary.mkCargoDerivation {
-  inherit version;
-  pname = "tailwind-linter-clippy";
+  inherit (workspace) version;
+  pname = "clippy-${name}";
   src = source;
-  cargoArtifacts = null;
   strictDeps = true;
+  nativeBuildInputs = tools;
+  buildInputs = inputs;
+  env = environment;
+  cargoArtifacts = null;
   doInstallCargoArtifacts = false;
-  buildPhaseCargoCommand = "cargo clippy --release --locked --workspace --all-features --all-targets -- --deny warnings";
+  buildPhaseCargoCommand =
+    "cargo clippy --release --locked --all-targets --package ${name}"
+    + lib.optionalString (features != [ ]) " --features ${lib.concatStringsSep "," features}";
   installPhaseCommand = ''
-    touch "$out"
+    mkdir --parents "$out"
   '';
 }

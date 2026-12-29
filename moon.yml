@@ -67,10 +67,6 @@ tasks:
       - '/nix/**/*'
       - '/rust-toolchain.toml'
       - '/rustfmt.toml'
-  nix/build/clippy:
-    toolchain: 'system'
-    command: 'nix build --no-link --print-build-logs .#checks.x86_64-linux.clippy'
-    inputs: *tree_inputs
   nix/build/licenses:
     toolchain: 'system'
     command: 'nix build --no-link --print-build-logs .#checks.x86_64-linux.licenses'
@@ -79,5 +75,4 @@ tasks:
     inputs: []
     deps:
       - 'nix/build/gates'
-      - 'nix/build/clippy'
       - 'nix/build/licenses'

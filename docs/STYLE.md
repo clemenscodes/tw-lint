@@ -415,6 +415,10 @@ every time. Doing what that decision states touches the world and decides nothin
 `impl`, no function besides `main`, no type of its own and no decision. The gate `test` refuses a
 `match` or an `if` in a `main.rs`.
 
+The `lib.rs` of a `cdylib` is the entry of a program that a foreign program loads, and it only wires
+as well: its exported functions turn what they are given into safe types and delegate. The gate
+`test` refuses a decision there too.
+
 **A function is pure and immutable.** It takes its inputs as owned values or shared references, as
 one named struct where there is more than one input, and returns what it computed. A `&mut`
 parameter, a method on `&mut self`, a `static mut`, interior mutability and a global are absent from
@@ -555,7 +559,8 @@ refuses a term that only a test spells. So a fixture is named for a concept the 
 already has, such as `product_factory`, never for a word of a made-up domain.
 
 Every crate is read through by its tests, every region and every line of production code. The gate
-`coverage` refuses a region no test reaches. A `src/main.rs` is not measured, because it only wires.
+`coverage` refuses a region no test reaches. The entry of a program, its `src/main.rs` or the
+`src/lib.rs` of a `cdylib`, is not measured, because it only wires.
 
 Every `?` and every closure is a region of its own, and the error path of a `?` counts as one. A
 fallible step whose error no test can bring about is chained with `map`, `map_err` and `and_then`
@@ -625,9 +630,10 @@ No `#[allow(...)]` and no `#![allow(...)]` anywhere, for any lint. A lint that f
 pointing out that the code is wrong, so the code changes.
 
 The workspace forbids `unsafe_code` in every crate. Where the owner admits `unsafe` for one crate,
-its manifest names lints of its own, its `unsafe` is in one module that wraps every unsafe call
-in a safe function, no raw handle leaves that module, and the conditions that make each call sound
-are written in its book. The gate `unsafe-code` refuses `unsafe` anywhere else.
+its manifest names lints of its own with `warnings = "deny"`, its `unsafe` is in one module that
+wraps every unsafe call in a safe function, no raw handle leaves that module, and the conditions
+that make each call sound are written in its book. The gate `unsafe-code` refuses `unsafe` anywhere
+else.
 
 `clippy::module_inception` is fixed by not nesting. `clippy::too_many_arguments` is fixed by a named
 struct. `dead_code` is fixed by removing the item or wiring it in. If a lint genuinely cannot be
